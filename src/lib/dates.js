@@ -1,8 +1,8 @@
 import dayjs from 'dayjs';
-import isBetween from 'dayjs/plugin/isBetween';
-import weekOfYear from 'dayjs/plugin/weekOfYear';
-import isoWeek from 'dayjs/plugin/isoWeek';
-import customParseFormat from 'dayjs/plugin/customParseFormat';
+import isBetween from 'dayjs/plugin/isBetween.js';
+import weekOfYear from 'dayjs/plugin/weekOfYear.js';
+import isoWeek from 'dayjs/plugin/isoWeek.js';
+import customParseFormat from 'dayjs/plugin/customParseFormat.js';
 
 dayjs.extend(isBetween);
 dayjs.extend(weekOfYear);
@@ -58,7 +58,7 @@ export function getTimeSlots(startHour = 6, endHour = 24, slotMinutes = 60) {
 export function formatTime(time) {
     // M3-FIX: Guard against empty/null/undefined input
     if (!time) return '—';
-    const parsed = dayjs(time, 'HH:mm');
+    const parsed = dayjs(time, 'HH:mm', true);
     if (!parsed.isValid()) return '—';
     return parsed.format('h:mm A');
 }
@@ -79,11 +79,13 @@ export function getWeekRangeLabel(weekStartDate) {
 /**
  * Check if a given week is the current week.
  */
+export function inWeek(date, weekStartDate) {
+    const start = dayjs(weekStartDate).startOf('day');
+    return dayjs(date).isBetween(start, start.add(7, 'day'), 'day', '[)');
+}
+
 export function isCurrentWeek(weekStartDate) {
-    const now = dayjs();
-    const start = dayjs(weekStartDate);
-    const end = start.add(6, 'day');
-    return now.isBetween(start.subtract(1, 'day'), end.add(1, 'day'));
+    return inWeek(dayjs(), weekStartDate);
 }
 
 /**

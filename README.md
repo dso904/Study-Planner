@@ -12,7 +12,7 @@
 </h1>
 
 <p align="center">
-  <strong>A premium, neon-infused study planner</strong> with a weekly timetable grid, interactive dashboard analytics, subject & chapter tracking, a book library, backlog management, a floating timer/stopwatch, quick notes, and print-ready schedules — all powered by Supabase cloud sync.
+  <strong>A premium, neon-infused study planner</strong> with a weekly timetable grid, interactive dashboard analytics, subject & chapter tracking, a book library, backlog management, quick notes, and print-ready schedules — all powered by Supabase cloud sync.
 </p>
 
 <p align="center">
@@ -91,27 +91,13 @@ A dedicated view for managing overdue tasks with **bulk actions**.
 | **Bulk actions** | ✅ Mark Done, 📅 Reschedule to Today/Tomorrow, ⏭️ Skip, 🗑️ Delete |
 | **Empty state** | Celebratory "All caught up!" screen with emerald glow |
 
-### ⏱️ Timer & Stopwatch
-A **floating, draggable widget** with dual modes.
-
-| Feature | Description |
-|---|---|
-| **Timer mode** | Countdown with presets: 15, 25, 50 min + Custom |
-| **Stopwatch mode** | Count-up with lap tracking |
-| **Task linking** | Attach a timer to a specific task — elapsed time auto-syncs to `time_spent` |
-| **Circular progress** | SVG ring with animated fill and Orbitron font |
-| **Completion sound** | Web Audio API synthesized 4-note ascending chime (C5→C6) |
-| **Minimizable** | Collapse to a compact 56px bar |
-| **Persistent state** | Timer position, mode, and preset survive page refreshes via `atomWithStorage` |
-| **High-precision loop** | Uses `requestAnimationFrame` instead of `setInterval` for accurate timing |
-
 ### 📝 Quick Notes
 A **slide-in panel** accessible from any page via the topbar.
 
 - **Inline editing** — Click a note to edit in place
 - **Toggle completion** — Checkbox to mark notes as done
 - **Badge count** — Topbar shows undone count with a rose notification pill
-- **Debounced sync** — Edits push to Supabase after 1s of inactivity
+- **Cloud sync** — Edits to each note are sent in order.
 
 ### 🖨️ Print Modal
 Generate print-ready daily routines.
@@ -138,54 +124,23 @@ Generate print-ready daily routines.
 | **Dates** | [Day.js](https://day.js.org/) | Lightweight date manipulation with ISO week support |
 | **Fonts** | Inter (UI), JetBrains Mono (monospace), Orbitron (display) | Typography hierarchy |
 | **Notifications** | [Sonner](https://sonner.emilkowal.dev/) | Toast notifications with rich styling |
-| **Audio** | Web Audio API | Synthesized timer completion sounds |
 
 ---
 
 ## 🏗 Architecture
 
-### System Overview
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                        Next.js App Router                    │
-│  ┌────────────────────────────────────────────────────────┐  │
-│  │                    RootLayout                          │  │
-│  │  ┌──────────────────────────────────────────────────┐  │  │
-│  │  │              Jotai <Provider>                    │  │  │
-│  │  │  ┌──────────────┐  ┌──────────────────────────┐  │  │  │
-│  │  │  │StoreHydrator │  │ ErrorBoundary → AppShell │  │  │  │
-│  │  │  │ (Supabase    │  │ ┌────────┐ ┌──────────┐ │  │  │  │
-│  │  │  │  fetch on    │  │ │Sidebar │ │  Topbar  │ │  │  │  │
-│  │  │  │  mount +     │  │ ├────────┤ ├──────────┤ │  │  │  │
-│  │  │  │  online)     │  │ │ Routes │ │ <main/>  │ │  │  │  │
-│  │  │  └──────────────┘  │ └────────┘ ├──────────┤ │  │  │  │
-│  │  │                     │           │StatusBar │ │  │  │  │
-│  │  │  ┌──────────┐       │           └──────────┘ │  │  │  │
-│  │  │  │QuickNotes│       │ ┌────────────────────┐ │  │  │  │
-│  │  │  │(overlay) │       │ │   TimerWidget      │ │  │  │  │
-│  │  │  └──────────┘       │ │   (floating)       │ │  │  │  │
-│  │  │                     │ └────────────────────┘ │  │  │  │
-│  │  │                     └──────────────────────────┘  │  │
-│  │  └──────────────────────────────────────────────────┘  │  │
-│  └────────────────────────────────────────────────────────┘  │
-│                              ▼                               │
-│                     Supabase PostgreSQL                       │
-│              (tasks, chapters, notes, books)                  │
-└──────────────────────────────────────────────────────────────┘
-```
-
 ### Data Flow
+
+The existing login form calls `/api/session`. The server verifies the single admin account and sets an expiring HttpOnly cookie backed by a revocable database session. The client checks the database revision on focus and every 15 seconds while visible.
 
 ```mermaid
 flowchart LR
-    A[User Action] --> B[Jotai Atom Update<br/><i>Optimistic UI</i>]
-    B --> C[React Re-render]
-    B --> D[Debounced Supabase Write<br/><i>500ms for tasks/chapters<br/>1000ms for notes</i>]
-    D --> E[(Supabase PostgreSQL)]
-    F[Page Load / Online Event] --> G[StoreHydrator]
-    G --> H[Parallel Fetch:<br/>tasks + chapters + notes + books]
-    H --> B
+    A[Planner] --> B[Jotai store]
+    B --> C[Per-record write queue]
+    C --> D[Authenticated Next.js API]
+    D --> E[(Supabase)]
+    E --> D
+    D --> B
 ```
 
 ### State Management (Jotai)
@@ -200,22 +155,16 @@ flowchart LR
 | `sidebarCollapsedAtom` | `atomWithStorage` | localStorage | Sidebar expanded/collapsed |
 | `notesPanelOpenAtom` | `atom(false)` | Memory | Quick notes panel visibility |
 | `currentWeekStartAtom` | `atom(...)` | Memory | Currently viewed week (ISO Monday) |
-| `timerOpenAtom` | `atomWithStorage` | localStorage | Timer widget visibility |
-| `timerSecondsAtom` | `atomWithStorage` | localStorage | Current timer value |
-| `timerRunningAtom` | `atom(false)` | Memory | Running state (never persisted to prevent stale auto-resume) |
-| `timerLinkedTaskAtom` | `atomWithStorage` | localStorage | Task linked to the timer |
 
 ### Custom Hooks
 
 | Hook | File | Description |
 |---|---|---|
-| `useTaskActions()` | `lib/atoms.js` | CRUD operations for tasks with debounced cloud sync |
+| `useTaskActions()` | `lib/atoms.js` | CRUD operations for tasks with ordered cloud sync |
 | `useChapterActions()` | `lib/atoms.js` | CRUD for chapters |
 | `useNoteActions()` | `lib/atoms.js` | CRUD for notes (add, toggle, delete, edit) |
 | `useBookActions()` | `lib/atoms.js` | CRUD for library books |
 | `useWeekNavigation()` | `lib/atoms.js` | Navigate between ISO weeks |
-| `useTimerActions()` | `lib/timer-atoms.js` | Timer widget controls (open, close, preset, link) |
-| `useTimer()` | `hooks/use-timer.js` | High-precision timing loop using `requestAnimationFrame` |
 
 ---
 
@@ -223,7 +172,7 @@ flowchart LR
 
 ### Prerequisites
 
-- **Node.js** ≥ 18
+- **Node.js** 22.12+ or 24 LTS
 - **npm** ≥ 9
 - A **Supabase** project (free tier works)
 
@@ -232,26 +181,16 @@ flowchart LR
 ```bash
 git clone https://github.com/dso904/Study-Planner.git
 cd Study-Planner
-npm install
+npm ci
 ```
 
-### 2. Configure Supabase
+### 2. Configure the backend
 
-Create a `.env.local` file in the project root:
+Follow [the deployment guide](DEPLOYMENT.md) to upgrade the existing database and configure Vercel. The only required server settings are `PLANNER_DATABASE_URL` and `PLANNER_PASSWORD_HASH`. Use the restricted PostgreSQL role and a separate development database for local testing. Keep real credentials outside Git.
 
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key-here
-NEXT_PUBLIC_SUPABASE_APP_SECRET=your-secret
-```
+### 3. Check configuration
 
-### 3. Initialize the Database
-
-Open your Supabase SQL Editor and run [`supabase-schema.sql`](supabase-schema.sql). This creates:
-- ✅ Four tables: `tasks`, `chapters`, `notes`, `books`
-- ✅ Row Level Security (RLS) policies using custom header authentication
-- ✅ Indexes for date, subject, and done-status queries
-- ✅ Auto-updating `updated_at` triggers on all tables
+Copy [.env.example](.env.example) to `.env.local` if needed and fill in your local settings. Run `npm run config:check -- --online` to verify the connection, triggers and record counts.
 
 ### 4. Run the Dev Server
 
@@ -272,87 +211,11 @@ npm start
 
 ## 🗄 Database Schema
 
-### Tables
+### Tables and access
 
-```sql
-┌──────────────────── tasks ────────────────────┐
-│ id            UUID PRIMARY KEY (auto)          │
-│ title         TEXT NOT NULL                     │
-│ subject_id    TEXT         (e.g. 'physics')     │
-│ subject_name  TEXT         (e.g. 'Physics')     │
-│ chapter_id    TEXT         (UUID ref)           │
-│ category      TEXT         (lecture/theory/     │
-│                            revision/practice/   │
-│                            test/school/tuition/ │
-│                            others)              │
-│ priority      TEXT         (high/medium/low)    │
-│ status        TEXT         (pending/done/skip)  │
-│ date          DATE NOT NULL                     │
-│ start_time    TEXT         ('09:00')            │
-│ end_time      TEXT         ('10:00')            │
-│ notes         TEXT                              │
-│ is_backlog    BOOLEAN                           │
-│ original_date DATE                              │
-│ time_spent    INT          (seconds from timer) │
-│ created_at    TIMESTAMPTZ                       │
-│ updated_at    TIMESTAMPTZ  (auto-trigger)       │
-│ book_id       TEXT         (UUID ref to books)  │
-└────────────────────────────────────────────────┘
+The private `day_planner` schema contains tasks, chapters, notes and books. The server connects to PostgreSQL using the restricted `day_planner_app` role. Sessions and login limits are stored in the database. Each authenticated browser accesses the same planner.
 
-┌──────────── chapters ─────────────┐
-│ id           UUID PRIMARY KEY     │
-│ subject_id   TEXT NOT NULL        │
-│ name         TEXT NOT NULL        │
-│ status       TEXT (3 states)      │
-│ sort_order   INT                  │
-│ notes        TEXT                 │
-│ created_at   TIMESTAMPTZ         │
-│ updated_at   TIMESTAMPTZ         │
-└───────────────────────────────────┘
-
-┌──────────── notes ────────────────┐
-│ id           UUID PRIMARY KEY     │
-│ text         TEXT NOT NULL        │
-│ done         BOOLEAN              │
-│ created_at   TIMESTAMPTZ         │
-│ updated_at   TIMESTAMPTZ         │
-└───────────────────────────────────┘
-
-┌──────────── books ────────────────┐
-│ id           UUID PRIMARY KEY     │
-│ subject_id   TEXT NOT NULL        │
-│ title        TEXT NOT NULL        │
-│ author       TEXT                 │
-│ publisher    TEXT                 │
-│ sort_order   INT                  │
-│ created_at   TIMESTAMPTZ         │
-│ updated_at   TIMESTAMPTZ         │
-└───────────────────────────────────┘
-```
-
-### Security Model
-
-The app uses **custom header-based Row Level Security**:
-
-```
-Client (Supabase JS) ──[x-app-secret: H6V$f%x@bN]──► Supabase
-                                                        ▼
-                                               RLS Policy Check:
-                                               request.headers->>'x-app-secret'
-                                               must match secret
-```
-
-> **Note:** The Supabase project URL is stored in `.env.local` (gitignored), so the database is inaccessible without both the URL and the secret.
-
-### Indexes
-
-| Index | Table | Column | Purpose |
-|---|---|---|---|
-| `idx_tasks_date` | tasks | `date` | Fast week/day queries |
-| `idx_tasks_subject` | tasks | `subject_id` | Subject filtering |
-| `idx_chapters_subject` | chapters | `subject_id` | Chapter lookups |
-| `idx_notes_done` | notes | `done` | Quick undone count |
-| `idx_books_subject` | books | `subject_id` | Book lookups by subject |
+See [supabase-scheme.sql](supabase-scheme.sql) for the schema, row policies, triggers and upgrade checks. [The engineering report](REPORT.md) lists what was verified and the remaining limitations.
 
 ---
 
@@ -388,7 +251,7 @@ The app uses a **neon-on-dark** aesthetic with these primary accent colors:
 |---|---|---|
 | **Inter** | `--font-inter` | Body text, headings |
 | **JetBrains Mono** | `--font-mono` | Monospace labels, badges, stats |
-| **Orbitron** | (imported) | Time labels in the weekly grid, timer display |
+| **Orbitron** | (imported) | Time labels in the weekly grid |
 
 ### Visual Effects
 
@@ -421,9 +284,10 @@ The app uses a **neon-on-dark** aesthetic with these primary accent colors:
 
 ```
 Day-Planner/
-├── public/                      # Static assets (SVGs, favicon)
+├── tests/                       # Node regression tests
 ├── src/
 │   ├── app/                     # Next.js App Router pages
+│   │   ├── api/                 # Session and planner record routes
 │   │   ├── layout.js            # Root layout (fonts, metadata)
 │   │   ├── globals.css          # 1800-line design system
 │   │   ├── page.js              # 📅 Weekly Planner (home)
@@ -440,19 +304,12 @@ Day-Planner/
 │   │   │
 │   │   ├── layout/
 │   │   │   ├── sidebar.jsx      # Collapsible navigation sidebar
-│   │   │   ├── topbar.jsx       # Header with timer/notes/print toggles
+│   │   │   ├── topbar.jsx       # Header with notes/print toggles
 │   │   │   ├── status-bar.jsx   # Bottom bar (streak, today stats, date)
 │   │   │   └── page-transition.jsx  # Framer Motion route wrapper
 │   │   │
 │   │   ├── tasks/
 │   │   │   └── task-modal.jsx   # Create/edit task dialog
-│   │   │
-│   │   ├── timer/
-│   │   │   ├── timer-widget.jsx       # Floating draggable timer UI
-│   │   │   ├── timer-display.jsx      # Countdown display component
-│   │   │   ├── stopwatch-display.jsx  # Count-up display component
-│   │   │   ├── circular-progress.jsx  # SVG progress ring
-│   │   │   └── task-linker.jsx        # Link timer to a task
 │   │   │
 │   │   ├── quick-notes/
 │   │   │   └── quick-notes.jsx  # Slide-in notes panel
@@ -468,16 +325,20 @@ Day-Planner/
 │   │       └── tooltip.jsx
 │   │
 │   ├── hooks/
-│   │   └── use-timer.js         # RAF-based timer logic + Web Audio
+│   │   └── use-mobile.js        # Mobile breakpoint hook
 │   │
 │   └── lib/
 │       ├── atoms.js             # Jotai atoms + CRUD hooks + Supabase sync
-│       ├── timer-atoms.js       # Timer-specific atoms + actions
+│       ├── auth.js              # Browser session state
+│       ├── api-auth.js          # Server session verification
+│       ├── database.mjs         # Versioned writes and paginated reads
+│       ├── records.mjs          # Request schemas
+│       ├── sync.mjs             # Write ordering and hydration
 │       ├── dates.js             # Day.js utilities (week, format, position)
-│       ├── supabase.js          # Supabase client initialization
+│       ├── supabase-server.js   # Server-only PostgreSQL pool
 │       └── utils.js             # Utility functions (cn)
 │
-├── supabase-schema.sql          # Database DDL + RLS + triggers
+├── supabase-scheme.sql          # Database DDL + RLS + triggers
 ├── components.json              # shadcn/ui configuration
 ├── next.config.mjs              # Next.js config (security headers)
 ├── package.json                 # Dependencies & scripts
@@ -490,19 +351,11 @@ Day-Planner/
 
 ## 🧠 Key Design Decisions
 
-### Cloud-Only Architecture (No LocalStorage Cache)
-The app deliberately avoids caching data in `localStorage`. All task, chapter, and note data lives exclusively in Supabase. This eliminates data drift between tabs and ensures a single source of truth. The trade-off (requires network on load) is mitigated by:
-- A **loading skeleton** on the dashboard during hydration
-- An **online event listener** that re-syncs when connectivity returns
+### Cloud storage and synchronization
 
-### Optimistic UI with Debounced Writes
-All mutations update React state **immediately** (optimistic UI) and then push to Supabase with a **500ms debounce** (1000ms for notes). This provides instant feedback while batching rapid edits (e.g., dragging a priority slider).
+The client loads all four collections at login, on reconnect and when another device changes the database revision. The API pages through records in a stable order, so dashboards and backlogs can use older tasks. Each mutation updates memory immediately. Writes to the same row run in order. The server uses `updated_at` from the last confirmed version to guard edits and deletes. On conflicts the client loads the current row. On request failure it rolls back and reports an error. Unsaved changes have no durable offline queue.
 
-### High-Precision Timer
-The timer uses `requestAnimationFrame` instead of `setInterval` for sub-millisecond accuracy. Linked task `time_spent` updates are consumed in a `while` loop to handle browser tab throttling, where large time deltas can accumulate.
-
-### Security Without Auth
-Instead of user authentication, the app uses a **custom header secret** (`x-app-secret`) checked by Supabase RLS policies. The Supabase URL is stored in `.env.local` (gitignored), so the database is inaccessible without both the URL and the secret.
+See [the engineering report](REPORT.md) for deployment requirements, verification and outstanding work.
 
 ---
 
@@ -514,6 +367,9 @@ Instead of user authentication, the app uses a **custom header secret** (`x-app-
 | `npm run build` | Create optimized production build |
 | `npm start` | Start production server |
 | `npm run lint` | Run ESLint checks |
+| `npm test` | Run local regression tests |
+| `npm run auth:generate` | Generate a private admin password and verifier |
+| `npm run config:check` | Check server settings without printing their values |
 
 ---
 
@@ -526,7 +382,6 @@ Instead of user authentication, the app uses a **custom header secret** (`x-app-
 | Topbar height | 64px | `--topbar-h` |
 | Status bar height | 32px | `--statusbar-h` |
 | Time slot cell height | 120px | — |
-| Timer widget width | 320px | — |
 
 ---
 

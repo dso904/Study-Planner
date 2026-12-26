@@ -1,0 +1,82 @@
+.login {
+    background: linear-gradient(90deg,#0b0926c2, #12102d55 42%, transparent 70%), url('/twilight.webp') center / cover;
+    min-height: 100vh; min-height: 100dvh; padding: 40px 10vw;
+    display: flex; align-items: center;
+}
+.login-form {
+    background: linear-gradient(130deg,#1c1936f7,#101022f7); border: 1px solid #ded0ff36;
+    width: 422px; max-width: 100%; padding: clamp(24px,3vw,40px);
+    border-radius: 24px; box-shadow: 0 30px 90px #08072255;
+}
+.login-form h1 { margin: 39px 0 2px; font-size: 30px; }
+.login-form p { margin-bottom: 25px; }
+.login-form label { margin-bottom: 18px; }
+.login-form label > span { position: relative; display: flex; align-items: center; }
+.login-form label > span > svg { position: absolute; left: 15px; width: 17px; color: #aea9c6; }
+.login-form label input { padding: 0 44px; height: 48px; }
+.login-form .icon-btn { position: absolute; right: 5px; }
+.login-form .login-submit { width: 100%; height: 46px; margin-top: 25px; font-size: 14px; }
+
+.modal {
+    margin: auto; padding: 0; color: var(--text); background: var(--panel); border: 1px solid #ffffff20;
+    border-radius: 20px; width: min(94vw, 550px); max-height: 94dvh;
+    box-shadow: 0 22px 65px #05051277; overscroll-behavior: contain;
+}
+.modal[open] { animation: enter 120ms ease-out; }
+@keyframes enter { from { transform: translateY(5px); opacity: .75; } }
+.modal::backdrop { background: #060513ad; }
+.modal-head, .modal footer, .modal-head h2, .duration { display: flex; align-items: center; gap: 10px; }
+.modal-head, .modal footer { padding: 16px 22px; border-bottom: 1px solid var(--line); justify-content: space-between; }
+.modal-head svg { color: var(--accent); width: 20px; }
+.modal footer { border-bottom: 0; border-top: 1px solid var(--line); justify-content: end; }
+.modal footer .danger { margin-right: auto; padding: 0; }
+.fields { display: grid; min-width: 0; gap: 17px; padding: 23px; }
+.fields label, .field, .login label { font-size: 12px; font-weight: 540; color: #d3d1e4; display: grid; gap: 7px; min-width: 0; }
+.fields :is(input:not([type=checkbox]),select,textarea), .login input, .search input, .selector {
+    width: 100%; min-width: 0; background: #100f1e; border-radius: 9px; height: 41px;
+    border: 1px solid #ffffff20; padding: 0 11px; color: var(--text); font: inherit; font-weight: 440; font-size: 13px;
+}
+.fields textarea { padding: 10px; resize: vertical; height: auto; min-height: 72px; }
+.fields .task-name:not([type=checkbox]) { font-size: 17px; font-weight: 540; height: 48px; }
+.fields :is(input,textarea,select):focus, .login input:focus, .search input:focus, .selector:focus { outline: 2px solid #b197ff; outline-offset: 1px; }
+.form-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 12px; }
+.form-row.schedule-fields { grid-template-columns: 1.25fr 1fr 1fr; }
+.duration { margin-top: -8px; color: var(--accent); font-size: 12px; }
+.subject-picker, .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.subject-picker button, .pills button {
+    padding: 8px; display: flex; align-items: center; gap: 5px; font-size: 12px; border-radius: 9px;
+    border: 1px solid var(--line); color: #cbcadd; flex-grow: 1; justify-content: center;
+}
+.subject-picker svg, .pills svg { color: var(--tint); }
+.subject-picker button:hover, .pills button:hover { color: white; background-color: #ffffff08; }
+.subject-picker [aria-pressed=true], .pills [aria-pressed=true] {
+    color: var(--tint); border-color: color-mix(in srgb, var(--tint) 60%, transparent);
+    background: color-mix(in srgb, var(--tint) 12%, transparent);
+}
+.notes-panel { margin-right: 0; border-radius: 18px 0 0 18px; width: min(100vw, 408px); height: 100dvh; max-height: 100dvh; }
+.note { border-bottom: 1px solid var(--line); padding-bottom: 10px; gap: 12px; }
+.note form, .note-text { flex: 1; min-width: 0; }
+.note-text { text-align: left; overflow-wrap: anywhere; }
+input[type=checkbox] { accent-color: #9574ff; width: 17px; height: 17px; flex-shrink: 0; }
+.note input:checked + .note-text { color: var(--muted); text-decoration: line-through; }
+.print-task { margin-top: 18px; border-left: 3px solid var(--tint); padding-left: 14px; break-inside: avoid; overflow-wrap: anywhere; }
+.print-task time { display: block; font-size: 12px; }
+@media(max-width: 600px) {
+    .login { padding: 24px 15px; background-position: 67% center; justify-content: center; }
+    .login-form h1 { margin-top: 26px; }
+    .fields { padding: 16px; gap: 14px; }
+    .modal-head, .modal footer { padding: 12px 16px; flex-wrap: wrap; }
+    .modal footer .btn { padding-inline: 8px; font-size: 12px; }
+    .fields :is(input:not([type=checkbox]),select,textarea), .login input, .search input { font-size: 16px; }
+    .form-row, .form-row.schedule-fields { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
+    .schedule-fields label:first-child, .form-row label:only-child { grid-column: 1/-1; }
+}
+@media print {
+    body, html { color-scheme: light; background: white; }
+    body:has(.print-modal) * { visibility: hidden; }
+    .app-shell:has(.print-modal), .app-shell:has(.print-modal) .workspace, .topbar:has(.print-modal) { display: contents; }
+    .print-modal[open], .print-modal .modal-inner, .print-modal .fields { position: static; display: block; width: 100%; max-width: none; max-height: none; overflow: visible; background: white; border: none; box-shadow: none; }
+    .print-modal::backdrop { background: none; }
+    .print-modal .modal-head, .print-modal footer, .print-modal label, .app-shell:has(.print-modal) :is(.sidebar, main, .topbar > :not(dialog)) { display: none; }
+    body .print-modal article, body .print-modal article * { color: black; visibility: visible; }
+}

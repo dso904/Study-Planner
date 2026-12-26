@@ -1,0 +1,12 @@
+.env*
+*.dump
+*.backup
+*.sql.gz
+*.pem
+*.key
+*.p12
+telemetry-id
+.git/
+.vscode/
+.next/
+node_modules/
