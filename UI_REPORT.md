@@ -4,7 +4,7 @@
 
 [Weekly planner](docs/previews/planner.jpg) · [Phone](docs/previews/phone.jpg) · [Editor](docs/previews/editor.jpg) · [Dashboard](docs/previews/dashboard.jpg) · [Subjects](docs/previews/subjects.jpg) · [Library](docs/previews/library.jpg) · [Backlogs](docs/previews/backlogs.jpg) · [Sign-in](docs/previews/login.jpg)
 
-The screenshots use fictional records. The redesign is in the workspace. The hosted Vercel application and Supabase project were left unchanged.
+The screenshots use fictional records. The measurements below describe the local production build on 26 December.
 
 ## Assessment
 
@@ -50,9 +50,9 @@ The performance decisions draw on [web.dev guidance on interaction latency](http
 - Two isolated browser sessions against a temporary PostgreSQL 17 database signed in through the real Next.js routes. The desktop session created a chapter, a book and a linked 11 PM to 1:15 AM task. The phone viewport read and edited the task. The desktop session completed it and showed 2h 15m. Notes and deletion also synchronized after focus refreshes. Quick notes refreshed with the panel open. A simultaneous edit from a second session kept the unsaved draft and showed a conflict. The temporary server was stopped.
 - Browser checks used Chrome on Windows. Native pickers, printing and touch behavior on Safari and Firefox remain unverified. The screenshots and fixture timing runs contain no private planner data.
 
-## Release
+## Checking the interface on your devices
 
-The UI adds no environment variables or database migration. For the earlier backend upgrade, follow [DEPLOYMENT.md](DEPLOYMENT.md) before deploying this workspace. Use the same production URL on all devices. See the [backend report](REPORT.md) for migration and credential rotation details. The local tests do not verify the production settings or revoke any old hosted credentials.
+The local Chrome checks covered all five pages at desktop and phone widths using sample data. To check your own setup, follow the [device sync walkthrough](DEPLOYMENT.md#8-check-sync-across-devices). Try opening a task, scrolling a full week and saving a note on your phone over mobile data. The [backend report](REPORT.md) explains how the planner handles simultaneous edits.
 
 ## Illustration
 

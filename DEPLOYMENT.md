@@ -1,92 +1,62 @@
-# Day Planner setup for Windows, GitHub Desktop, Vercel and mobile
+# Set up Day Planner
 
-**Goal** — Save a note on your laptop, see it on your phone and edit it on either device. Your phone can still reach the planner when the laptop is off.
+[← README](README.md) · [Database](#2-create-a-supabase-project) · [RLS prompt](#rls-prompt) · [Passwords](#5-prepare-the-planner-login) · [Local setup](#6-configure-the-local-server) · [Certificate](#certificate-setup) · [Vercel](#7-host-the-planner-on-vercel) · [Phone](#8-check-sync-across-devices) · [Troubleshooting](#troubleshooting)
 
-| Where | What it does |
-| --- | --- |
-| GitHub and GitHub Desktop | Store and publish changes to the code |
-| Supabase | Stores the shared tasks, books, chapters, notes and login sessions in PostgreSQL |
-| Vercel Production | Runs the app and its server routes at your public HTTPS address |
-| Local Next.js server | Runs another copy on your laptop that can connect to the very same database |
-| Phone | Opens the Vercel address in a browser and signs in separately |
+Start with a copy of the code and an empty Supabase project. By the end of step 6 you can sign in on your computer and save a study plan. Steps 7 and 8 put the same planner online so you can use it on your phone with the computer turned off.
 
-You have one shared account called `admin`. Anyone with the admin password can edit or delete all planner data. There is no separate Supabase Auth user to create. Saved changes require internet access.
+| Goal | What you need | Steps |
+| --- | --- | --- |
+| Explore the code and run the tests | Node.js 24 and a copy of the repository | 1 |
+| Run the app locally | A Supabase account and an internet connection | 1–6 |
+| Access the planner anywhere | A GitHub repository you can deploy and a Vercel account | 1–8 |
 
-## 1. Check the laptop and deployment before changing anything
+**Where your information lives** — GitHub stores the code. Supabase stores the planner records and login sessions. The local Next.js server and Vercel can both read and write the same database. Each browser signs in separately. The phone only needs the hosted URL and the planner login.
 
-1. Open **GitHub Desktop**. Choose **Day-Planner** under **Current repository**. If missing, use **File → Add local repository** and choose `D:\Coding\Day-Planner`. It already has Git history.
-2. Select **main** under **Current branch**. Click **Fetch origin**. Review **History** and **Changes**. If GitHub Desktop offers to pull, review incoming changes and save local work before pulling. Do not force-push.
-3. Open the existing project in the [Vercel dashboard](https://vercel.com/dashboard). Under **Deployments**, look for the production domain and the source commit. Record which version is live. Under **Settings → Git**, check the connected repository. Check which branch is configured for Production. A push to that branch may [deploy automatically](https://vercel.com/docs/git).
-4. Open **PowerShell** and run these commands one at a time. Close any running local dev server with **Ctrl+C** before reinstalling packages.
+> [!IMPORTANT]
+> Each planner has one shared account called `admin`. Anyone with this password can edit or delete all planner records. Save your credentials in a password manager. Keep private settings, terminal output and database backups out of Git.
+
+## 1. Clone and check the project
+
+1. Install [Node.js 24 LTS](https://nodejs.org/en/download) and [GitHub Desktop](https://desktop.github.com/). Sign in to GitHub Desktop.
+2. Choose the repository you want to clone. For hosting, use a repository you can connect to Vercel. If you need your own copy, check the project’s permissions before creating a fork or publishing code.
+3. On the GitHub repository page, choose **Code → Open with GitHub Desktop**. Choose the local folder and click **Clone**. See [GitHub’s cloning instructions](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
+4. In GitHub Desktop, choose **Repository → Show in Explorer** on Windows or **Show in Finder** on macOS. Open a terminal in the folder that contains [package.json](package.json).
+5. Run these commands one at a time in PowerShell. On Windows, `npm.cmd` works even when PowerShell blocks `npm.ps1`.
 
 ```powershell
-Set-Location -LiteralPath 'D:\Coding\Day-Planner'
 node --version
 npm.cmd --version
 npm.cmd ci
 npm.cmd run check
 ```
 
-**Checkpoint** — Node should be `v24.x`. Install [Node.js 24 LTS](https://nodejs.org/en/download) if needed. `npm.cmd ci` reinstalls dependencies from the lockfile. The check runs lint, isolated tests and a production build. No production credentials are needed. If these fail, fix that first. The Windows commands here use `npm.cmd` to avoid PowerShell script execution policy issues.
+**Other terminals** — These commands also work in Windows Command Prompt. On macOS or Linux, use `npm` wherever this guide uses `npm.cmd`. Run all commands from the repository root.
 
-## 2. Locate the correct Supabase project
+**Checkpoint** — Node should report `v24.x`. The install uses the lockfile. The check runs lint, isolated tests and a production build without live credentials. Resolve any errors before configuring the database.
 
-Open the [Supabase dashboard](https://supabase.com/dashboard). If you have used the planner before, **keep the existing project**. On the original laptop, the first comment in the ignored `.env.local` contains the old hostname. Match the project reference before `.supabase.co` to the project you select. Keep that detail private.
+## 2. Create a Supabase project
 
-Only create a new project if you deliberately want an empty planner. In that case, use **New project**, choose the organization, project name and region, save the database owner password privately, and wait for provisioning.
+1. Sign in to the [Supabase dashboard](https://supabase.com/dashboard). Choose **New project** and select an organization.
+2. Give the project a name, choose a region and save the database owner password privately. Reserve this password for database administration.
+3. Create the project and wait for it to finish provisioning. Record the project reference. You will need it for the connection string in step 4.
+4. Open **SQL Editor → New query** in this project. You can leave Supabase Auth and the Data API unconfigured. Day Planner handles sign-in and connects directly to PostgreSQL through the pooler.
 
-Open **SQL Editor → New query** in that project. Run this read-only check as the project owner.
+> [!CAUTION]
+> Use a dedicated, empty project with PostgreSQL 15 or later for this walkthrough. The schema script can move tables named `tasks`, `chapters`, `books` and `notes` out of `public` and change their access policies. If the database contains data, stop and review the SQL and [backup options](https://supabase.com/docs/guides/platform/backups) before making any changes.
 
-```sql
-select current_setting('server_version') as postgres_version,
-       to_regclass('public.tasks') as old_tasks,
-       to_regclass('public.chapters') as old_chapters,
-       to_regclass('public.books') as old_books,
-       to_regclass('public.notes') as old_notes,
-       to_regclass('day_planner.tasks') as new_tasks,
-       to_regclass('day_planner.chapters') as new_chapters,
-       to_regclass('day_planner.books') as new_books,
-       to_regclass('day_planner.notes') as new_notes,
-       (select rolcanlogin from pg_roles where rolname = 'day_planner_app') as role_can_log_in;
-```
+## 3. Create the tables and verify security
 
-A table name means the table exists. `NULL` means it is absent. Check each result column.
+Open [supabase-scheme.sql](supabase-scheme.sql) in your editor. Copy the **entire file**, including `begin` and `commit`, into the SQL Editor. Confirm the project name and click **Run**. Run the password script separately in step 4.
 
-| Result | What to do |
-| --- | --- |
-| Four old tables, no new tables | Follow step 3, then migrate in step 4. |
-| Four new tables, no old tables | Already migrated. Skip the migration in step 4. Run the count check and reuse working credentials. |
-| All eight are absent | Continue only for an intentionally empty project. If you expected data, stop and find the original project. |
-| Partial tables, old and new copies, or PostgreSQL below 15 | Stop here. Verify the project and backups. Do not delete tables, rename schemas or bypass the migration checks. |
+### RLS prompt
 
-## 3. Protect existing data before migration
+**“Run without RLS” or “Run and enable RLS”?** For the complete, unchanged `supabase-scheme.sql`, choose **Run without RLS** if the editor offers this choice. The script itself enables row level security (RLS) on all seven runtime tables and creates the `planner_runtime` policies before committing.
 
-Skip this step for a deliberately empty project or if you are only connecting to an already migrated database.
+This choice applies only to the complete script. Keep RLS enabled and the `day_planner` schema out of the Data API’s exposed schemas. If the query fails, inspect the error before continuing. Running selected fragments can leave the database incomplete. See [Supabase row level security](https://supabase.com/docs/guides/database/postgres/row-level-security).
 
-1. Pause edits on every device. If the legacy app is live, restrict access during the change. Keep the old planner closed until the new deployment passes its checks.
-2. In **SQL Editor**, run this query only when the four old tables exist. Save the four counts and confirm a familiar task or book in **Table Editor**.
+### Verify the tables
 
-```sql
-select (select count(*) from public.tasks) as tasks,
-       (select count(*) from public.chapters) as chapters,
-       (select count(*) from public.books) as books,
-       (select count(*) from public.notes) as notes;
-```
-
-3. Open **Database → Backups**. Check that you have a restorable backup covering your latest edits. Availability varies by plan. If you need a current export, use [Supabase’s backup and restore walkthrough](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore). It explains the Docker Desktop and CLI prerequisites and how to export roles, schema and data. Keep exports outside the repository in private storage. Confirm the export completed successfully and includes the expected records. [Supabase backup options](https://supabase.com/docs/guides/platform/backups) describe retention and recovery.
-4. **Stop if you have no recovery copy.** A count or screenshot alone cannot restore your records. The migration moves tables and retires the old access policy. The legacy app loses access immediately when the migration commits.
-
-## 4. Prepare the database and restricted role
-
-### 4A. Migrate or create tables once
-
-For a legacy database or new empty project, open [supabase-scheme.sql](supabase-scheme.sql) in your editor. Copy the whole file, including `begin` and `commit`, into a fresh Supabase SQL Editor query. Confirm the project, review the SQL, and click **Run** once. If you see an error, stop and inspect it. Do not run individual fragments to work around an error.
-
-The migration moves recognized legacy tables into the private `day_planner` schema. Keep this schema out of the Data API’s exposed schemas. The app connects through PostgreSQL.
-
-### 4B. Check the results
-
-Run this in a separate query, including for an already migrated project.
+Run this read-only query in a new SQL Editor tab.
 
 ```sql
 select (select count(*) from day_planner.tasks) as tasks,
@@ -96,15 +66,38 @@ select (select count(*) from day_planner.tasks) as tasks,
        (select count(*) from day_planner.unresolved_links) as links_to_review;
 ```
 
-**Checkpoint** — Existing projects should match the four original counts. A new project should have zeros. The last number counts old book or chapter links that could not be matched. Those original references are archived for owner review. If any data counts differ unexpectedly, keep edits paused and check your backup and project selection.
+**Expected** — All five counts are zero in an empty planner. The first four count your planner records. The last counts unresolved references in an owner-only archive.
 
-### 4C. Issue a database password only if needed
+### Verify the policies
 
-- If you already have a working restricted database URL and the role can log in, reuse that URL. Skip to step 5.
-- For a new setup, a role that cannot log in, or a lost database password, open [database/rotate-login.sql](database/rotate-login.sql). Copy the whole file into a **new** SQL Editor query. Run it once. Save the returned `one_time_password` in your password manager as **Day Planner database role password**. The value is displayed once and remains usable until changed.
-- **Every run changes the database password and revokes planner sessions.** If replacing a lost password, plan to update both servers and redeploy immediately. Existing database connections may survive until they disconnect.
+Run this read-only query separately.
 
-### 4D. Build the database URL privately
+```sql
+select t.tablename, t.rowsecurity as rls_enabled,
+       exists (
+         select 1 from pg_policies p
+         where p.schemaname = t.schemaname and p.tablename = t.tablename
+           and p.policyname = 'planner_runtime'
+           and 'day_planner_app' = any(p.roles)
+       ) as runtime_policy
+from pg_tables t
+where t.schemaname = 'day_planner'
+  and t.tablename in ('tasks','books','chapters','notes','sessions','login_limits','state')
+order by t.tablename;
+```
+
+**Expected** — Seven rows with `rls_enabled` and `runtime_policy` both true. If a table or policy is missing, stop and check the complete migration. `unresolved_links` is an owner-only archive protected by privileges. The runtime role should never receive access to it.
+
+## 4. Connect with the restricted database role
+
+1. Open [database/rotate-login.sql](database/rotate-login.sql). Copy the whole file into a new SQL Editor query in the same project.
+2. Run it **once**. It enables login for `day_planner_app`, the restricted role the application uses.
+3. Save the returned `one_time_password` as **Day Planner database role password**. The value is displayed once and remains usable until changed.
+
+> [!WARNING]
+> Each run changes the role password and revokes planner sessions. Keep this script out of build commands. You only need one database role password for all trusted servers connecting to this planner.
+
+### Build the database URL
 
 In Supabase click **Connect**. Find the **shared transaction pooler** connection string. Copy the exact pooler hostname and the project reference. The app requires a hostname ending in `.pooler.supabase.com`, port `6543`, and database `postgres`. See [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
@@ -112,11 +105,13 @@ In Supabase click **Connect**. Find the **shared transaction pooler** connection
 postgresql://day_planner_app.<PROJECT_REF>:<ROLE_PASSWORD>@<POOLER_HOST>:6543/postgres
 ```
 
-Replace all three placeholders, including angle brackets. Use the database role password from 4C. Keep the dot after `day_planner_app`. Do not include a second protocol, a second port, spaces or query parameters like `?sslmode=require`. The server verifies TLS itself. Save the finished URL privately.
+Supabase may show `postgres.<PROJECT_REF>` as the username in the suggested URI. Replace the `postgres.` prefix with `day_planner_app.`. Leave the final `/postgres` database name intact. If your host looks like `aws-1-ap-south-1.pooler.supabase.com`, keep it exactly as displayed. Your region and pooler index may differ.
+
+Replace all three placeholders, including angle brackets. Use the database role password from this step. Keep the dot after `day_planner_app`. Do not include a second protocol, a second port, spaces or query parameters like `?sslmode=require`. The server verifies TLS itself. Save the finished URL privately.
 
 ## 5. Prepare the planner login
 
-If you already know your admin password and have the corresponding verifier, reuse them. Otherwise, in a private PowerShell window in the repository, run this once.
+In a private terminal in the repository folder, run this once.
 
 ```powershell
 npm.cmd run auth:generate
@@ -132,21 +127,41 @@ The command prints two values and does not edit files. Save both. Do not share t
 | Full PostgreSQL URL from step 4 | Local server and Vercel Production |
 | Supabase project owner password | Private database administration only |
 
-Generate one pair for both servers. Generating a new pair alone changes nothing on the servers. Installing a new verifier invalidates sessions authenticated with the previous verifier on updated instances. If Vercel has a working write-only secret and you lost your local copy, coordinate replacement across both servers.
+**Which password goes in the login box?** Use lowercase `admin` and the plain password printed on the line above the verifier. The script prints the verifier as `PLANNER_PASSWORD_HASH=v1.…`. In `.env.local` keep that entire assignment exactly once. In Vercel's **Value** box paste only the part starting with `v1.`, including both dots and the complete value. Neither the verifier nor the SQL-generated role password will sign you in.
 
-## 6. Connect the laptop
+Use the same verifier on each trusted server for this planner. Generating a pair prints values to your terminal. You configure the server in the next step.
 
-1. In PowerShell, run the following. This preserves any existing local file.
+## 6. Configure the local server
+
+Create `.env.local` beside `package.json` from the blank [.env.example](.env.example) template. Choose the commands for your terminal. These commands preserve a local file if one is present.
+
+**Windows PowerShell**
 
 ```powershell
-Set-Location -LiteralPath 'D:\Coding\Day-Planner'
 if (-not (Test-Path -LiteralPath '.env.local')) {
     Copy-Item -LiteralPath '.env.example' -Destination '.env.local'
 }
 notepad.exe .env.local
 ```
 
-2. Edit the two settings in `.env.local`. Replace the entire example values below with your own. Keep one entry per name. Save and close the editor. Check that Windows did not append `.txt`.
+**Windows Command Prompt**
+
+```bat
+if not exist .env.local copy .env.example .env.local
+notepad.exe .env.local
+```
+
+**macOS or Linux**
+
+```sh
+cp -n .env.example .env.local
+```
+
+Open `.env.local` in your preferred text editor.
+
+### Fill in the settings
+
+Edit the two required settings in `.env.local`. Replace the entire example values below with your own. Keep one entry per name. Save and close the editor. Check that Windows did not append `.txt`.
 
 ```dotenv
 PLANNER_DATABASE_URL=postgresql://day_planner_app.<PROJECT_REF>:<ROLE_PASSWORD>@<POOLER_HOST>:6543/postgres
@@ -155,77 +170,115 @@ PLANNER_PASSWORD_HASH=<FULL_VERIFIER_FROM_STEP_5>
 
 Keep `.env.example` blank. Never add `NEXT_PUBLIC_` to these names. The app needs no Supabase API key, service-role key or JWT signing secret. Keep secrets out of source files, chat, screenshots, Git and build logs.
 
-3. Run each check and wait for it to finish.
+### Check the configuration
+
+Run each check and wait for it to finish.
 
 ```powershell
 npm.cmd run config:check
 npm.cmd run config:check -- --online
 ```
 
-**Checkpoint** — The first command checks the verifier, public variable names and URL format. The second also verifies the restricted role, session permissions, limited privileges, sync state and triggers using read-only SQL. Every check should say `PASS`. Compare the printed counts with step 4B. If any check fails, use the troubleshooting table below before proceeding.
+**Checkpoint** — The first command checks the verifier, public variable names and URL format. The second also verifies the restricted role, session permissions, limited privileges, sync state and triggers using read-only SQL. Every check should say `PASS`. Compare the four printed counts with the [table check](#verify-the-tables) in step 3. If any check fails, use the troubleshooting table below before proceeding.
 
-4. Start the app on your laptop only.
+A successful online run includes these labels followed by the four table counts. Formatting checks alone cannot verify the password, database or certificate.
+
+```text
+PASS Login verifier
+PASS No public planner credentials
+PASS Restricted database URL
+PASS app_role
+PASS sessions
+PASS limited
+PASS sync_state
+PASS triggers
+```
+
+If both checks already pass, keep your settings and go to [Start locally](#start-locally).
+
+### Certificate setup
+
+**Symptom** — `npm.cmd run config:check` passes, but `npm.cmd run config:check -- --online` reports `SELF_SIGNED_CERT_IN_CHAIN`. The driver could not establish trust in the server certificate. This error alone does not indicate whether the password is correct.
+
+1. Open **Database → Settings → SSL Configuration** in the correct Supabase project. Choose **Download certificate** for the server root. Use the [trusted dashboard download](https://supabase.com/docs/guides/database/connecting-to-postgres). Never copy a certificate from an unverified connection.
+2. Open the downloaded file in a text editor. A PEM certificate begins with `-----BEGIN CERTIFICATE-----` and ends with `-----END CERTIFICATE-----`. Keep both markers and all lines. If these markers are missing, verify that you have the right file and format.
+3. In `.env.local` add the line `PLANNER_DATABASE_CA=` and paste the full PEM between double quotes after the equals sign. The opening quote goes just before the first dash and the closing quote just after the final dash. Use the real contents in place of the sample below. Replace an existing setting instead of adding a duplicate.
+
+```dotenv
+PLANNER_DATABASE_CA="-----BEGIN CERTIFICATE-----
+<ALL_LINES_FROM_THE_DOWNLOADED_PUBLIC_ROOT>
+-----END CERTIFICATE-----"
+```
+
+4. If you prefer one line, replace each line break within the certificate with the two characters `\n`. Both formats are supported by the [connection code](src/lib/supabase-server.js). Use the certificate contents, never a file path.
+5. Save the file and rerun `npm.cmd run config:check -- --online`. Save the same certificate value for step 7 if you plan to use Vercel.
+6. If verification still fails, check the pooler hostname, system clock and certificate source. A network proxy can alter the chain. Consult your network administrator before trusting additional roots. Keep TLS verification enabled. Do not append SSL query parameters to this URL.
+
+### Start locally
+
+1. Start the app on your computer.
 
 ```powershell
 npm.cmd run dev -- --hostname 127.0.0.1
 ```
 
-5. Open [http://127.0.0.1:3000](http://127.0.0.1:3000) or the local port shown in the terminal. Sign in as `admin`. Check your older records. Leave the terminal open while using the local app. **Ctrl+C** stops the local server. Restart it after changing `.env.local`.
+2. Open [http://127.0.0.1:3000](http://127.0.0.1:3000) or the local port shown in the terminal. Sign in as `admin`. Open **Quick notes**, save a sample note and refresh the page. Confirm the note is still there. Leave the terminal open while using the local app. **Ctrl+C** stops the local server. Restart it after changing `.env.local`.
 
-**Live data warning** — With this setup, local edits and deletes affect the same rows you see on your phone. Only run trusted code with these credentials. Use a separate database for experiments and untrusted previews.
+**Local setup is complete.** For local use, start the server with the command above whenever you need it. To open the planner from anywhere, continue to step 7.
 
-## 7. Configure Vercel, then publish through GitHub Desktop
+**Shared data** — Servers that use the same database URL share edits and deletions. Only run trusted code with these credentials. Use a separate database for experiments and untrusted previews.
 
-### 7A. Existing Vercel project
+## 7. Host the planner on Vercel
 
-1. Open the existing project. Check **Settings → Build and Deployment** or the corresponding build settings. Use **Next.js**, **Node.js 24.x** and the repository root containing `package.json`. Keep the default install, build and output settings. Never use `npm run auth:generate` as a build command.
-2. Open **Settings → Environment Variables**. Add or edit these two entries. Set their scope to **Production** and type to **Secret**. Paste only the value in the Value field. Leave out the name, equals sign, quotes and extra whitespace.
+This step is optional. The app needs a Node.js server for its API routes. Vercel can run the Next.js app directly from a GitHub repository.
 
-| Name | Value |
-| --- | --- |
-| `PLANNER_DATABASE_URL` | Complete URL that passed step 6 |
-| `PLANNER_PASSWORD_HASH` | Same full `v1.…` value that passed step 6 |
+### Prepare the repository in GitHub Desktop
 
-3. Leave `PLANNER_DATABASE_CA` unset unless the verified connection requires a private root certificate. If required, use the same trusted PEM root on both servers. See troubleshooting.
-4. Save the settings. [Vercel Secrets](https://vercel.com/docs/environment-variables/sensitive-environment-variables) are write-only after saving. Keep your own protected copy. Keep production credentials out of Preview and Development deployments.
-5. Remove obsolete settings from this planner project, including `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_APP_SECRET`, `PLANNER_SESSION_SECRET` and their public variants. Check inherited or shared variables before changing them for other projects. Prior commits contain a legacy shared secret. The migration retires the old policy. [Revoke or rotate any other exposed credentials](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) at their issuer before sharing repository history.
+1. Confirm the repository and branch in GitHub Desktop. Use **Repository → View on GitHub** to check that the intended code is available to your GitHub account.
+2. If the code is on GitHub and you have no changes to publish, continue to the import. Otherwise, open **Changes** and [review the diff](https://docs.github.com/en/desktop/making-changes-in-a-branch/committing-and-reviewing-changes-to-your-project-in-github-desktop). Keep the source, lockfile, assets, tests, SQL and documentation. The only environment file that belongs in Git is `.env.example`. If `.env.local`, backups, `node_modules`, `.next` or `.vercel` appear, stop and check the ignore rules.
+3. For changes you intend to share, enter a summary, commit to the appropriate branch and choose **Push origin**. Follow any branch protection rules. For an authorized local repository without a remote, use **Publish repository** and review the visibility before publishing.
 
-### 7B. GitHub Desktop
+### Import the project
 
-1. Open **Changes**. Review the actual diff. Keep the lockfile, source, assets, SQL, tests and documentation. The only environment file intended for Git is `.env.example`. If `.env.local`, private backups, `node_modules`, `.next` or `.vercel` appear, stop and check the ignore rules.
-2. If there are intended changes, enter a summary describing them, then click **Commit to main** if `main` is your chosen branch. Follow any branch protection rules. A local commit stays on the laptop until pushed. [GitHub Desktop’s review guide](https://docs.github.com/en/desktop/making-changes-in-a-branch/committing-and-reviewing-changes-to-your-project-in-github-desktop) covers the file checkboxes and diff.
-3. If **Push origin** appears and Production is prepared, click it. If there are no changes and no pending commits, skip the commit and push. Verify the latest commit on GitHub through **Repository → View on GitHub**. You do not need to initialize Git or create a second repository.
+1. Sign in to the [Vercel dashboard](https://vercel.com/dashboard). Choose **Add New → Project** and connect GitHub.
+2. Grant access to the intended repository and choose **Import**. Check the repository and production branch.
+3. Choose **Next.js** and the root folder containing `package.json`. Use Node.js **24.x** and the default install, build and output settings. Keep SQL scripts and password generation out of the build command.
+4. Open **Environment Variables** in the configuration screen before clicking **Deploy**.
 
-### 7C. Put the correct version online
+### Vercel settings
 
-- **New push to the connected production branch** — Open **Deployments** in Vercel. Find the matching source commit, confirm the environment is **Production** and wait for **Ready**. Verify that the production domain points to this deployment.
-- **Correct code was already pushed** — After saving secrets, find the production deployment with the correct commit. Select **… → Redeploy**, choose Production and confirm. [Environment changes apply to new deployments](https://vercel.com/docs/environment-variables). There is no need to push a dummy change. [Vercel redeploy instructions](https://vercel.com/docs/deployments/managing-deployments) show the menu.
-- **No Vercel project yet** — Once the code is on GitHub, choose **Add New → Project**, import the existing GitHub repository, select Next.js, set the root and add the Production variables from 7A before deploying. Check the environment scopes after import. Use the existing project instead if you already have a production domain.
+Use the values that passed the local online check. Add each **Name** and **Value** separately. Omit the variable name, equals sign and surrounding quotes from the Value field.
 
-Open the stable HTTPS production domain from the project overview. Sign in and compare records with the laptop. Restrict or retire superseded deployments that still serve the legacy app. Never restore the old shared-secret database policy for a rollback.
+| Name | What to paste into Value | Required |
+| --- | --- | --- |
+| `PLANNER_DATABASE_URL` | Full transaction pooler URL for `day_planner_app` from [step 4](#build-the-database-url) | Yes |
+| `PLANNER_PASSWORD_HASH` | Entire verifier starting with `v1.` from [step 5](#5-prepare-the-planner-login) | Yes |
+| `PLANNER_DATABASE_CA` | The public root PEM with both markers and the same line breaks or literal `\n` separators used locally | Only when needed for [certificate verification](#certificate-setup) |
 
-## 8. Verify laptop, hosted app and phone
+- Scope live credentials to **Production**. Keep preview environments isolated from production data. Use [sensitive environment variables](https://vercel.com/docs/environment-variables/sensitive-environment-variables) for the database URL and login verifier. Store your own secure copy.
+- Leave **Enable access to System Environment Variables** checked. [Vercel supplies `VERCEL=1`](https://vercel.com/docs/environment-variables/system-environment-variables) for the app's login limits and database URL checks.
+- Keep the plain planner password and database owner password out of the form. All planner settings are server-only. Never prefix them with `NEXT_PUBLIC_`.
 
-1. Leave the local planner open. In a second laptop tab open the stable Vercel HTTPS address. Open that same HTTPS address on your phone. The loopback address `127.0.0.1` on a phone refers to the phone itself.
+### Open the hosted planner
+
+1. Review the configuration, choose **Deploy** and wait for **Ready**.
+2. Open the production HTTPS domain from the project overview and bookmark it.
+3. Sign in with `admin` and the plain planner password. Open **Quick notes**. The sample note from step 6 should be visible.
+
+## 8. Check sync across devices
+
+1. Leave the local planner open. In another browser tab open the stable Vercel HTTPS address. Open that same HTTPS address on your phone. The loopback address `127.0.0.1` on a phone refers to the phone itself.
 2. Sign in separately in each browser with `admin` and the plain planner password. The phone needs no database credentials, development tools or local network connection to your laptop.
-3. Open **Quick notes** in each copy. Add a uniquely named test note locally, such as `Sync check Monday 10 AM`.
-4. Bring the hosted tab and phone app to the foreground. Wait up to one 15-second check plus network time, or switch away and back. The note should appear in both. Unsaved text stays in its editor.
+3. Open **Quick notes** in each copy. Find the sample note from step 6. In the local tab, change its text to `Sync check Monday 10 AM` and save.
+4. Bring the hosted tab and phone app to the foreground. Wait up to one 15-second check plus network time, or switch away and back. The updated text should appear in both. Unsaved text stays in its editor.
 5. Edit the test note on the phone and save. Confirm the laptop sees the edit. Delete only that note in the hosted tab and confirm it disappears from the other two.
 6. Stop the local server with **Ctrl+C**. Refresh the phone over mobile data. If your records are still there, you have confirmed the phone can reach the production app independently. Bookmark the stable domain.
 
 **What stays local** — The selected week, sidebar preference, filters and unsubmitted drafts can differ. Compare the same week, subject and time zone. A backgrounded phone can pause polling. If another device changes the record you are editing, copy the draft before closing and review the latest record before reapplying your changes.
 
-## 9. Normal use after setup
+### Everyday use
 
-| What you want to do | What to do |
-| --- | --- |
-| Study, add tasks or update notes | Open the production URL on any device. Save normally. Git and redeployment are unnecessary for data changes. |
-| Run locally again | Open PowerShell in the project folder and run `npm.cmd run dev -- --hostname 127.0.0.1`. |
-| Publish a code change | Stop the local server, run `npm.cmd run check`, review, commit and push through GitHub Desktop. Verify the production deployment. |
-| Set up a second trusted laptop | Clone the repository, run `npm.cmd ci` and follow step 6 using the saved credentials. |
-| Change a server setting | Update the local file and Vercel Production. Restart the local server and redeploy Production. |
-
-Keep the migration and credential generation out of routine builds. The login session lasts about 12 hours. Logging out on one device leaves other independent sessions active.
+Save tasks, books, chapters and notes in the app. Supabase stores the changes. No GitHub action is required. On any device, open the production address and sign in. A session lasts up to 12 hours. Logging out on one device leaves independent sessions active.
 
 ## Troubleshooting
 
@@ -233,12 +286,30 @@ Keep the migration and credential generation out of routine builds. The login se
 | --- | --- |
 | `FAIL Login verifier` | Copy the entire `v1.…` value after the equals sign. Verify the file name and restart the local server. |
 | `FAIL Restricted database URL` | Check `day_planner_app.<PROJECT_REF>`, the shared pooler host, `6543/postgres`, and no trailing query string or brackets. |
-| Format checks pass and the online check fails | Check the Supabase project is running, the exact pooler host and region, role password, migration and network restrictions. The database owner password is a different credential. |
-| TLS certificate error | Obtain the trusted root from the Supabase database settings if required. Set `PLANNER_DATABASE_CA` to the PEM with real line breaks or literal `\n` separators. Keep certificate verification enabled. |
+| Format checks pass and the online check fails | Check the Supabase project is running, the exact pooler host and region, role password, schema and network restrictions. The database owner password is a different credential. |
+| `SELF_SIGNED_CERT_IN_CHAIN` | Follow [Certificate setup](#certificate-setup). Use the PEM value on each server that needs it and keep TLS verification enabled. |
 | `FAIL triggers`, `limited` or `sync_state` | Stop and confirm the schema and role match this version. Avoid granting the app an owner role. |
-| Local works, Vercel fails | Check the project, source commit, Production scope and all secret names. Redeploy after saving changes. Inspect Vercel Runtime Logs privately. |
-| Login rejected or rate limited | Use lowercase `admin` and the plain password paired with the deployed verifier. Wait one minute after repeated failures. |
-| Tables appear empty or data differs | Stop edits. Compare owner counts from step 4B, local online counts, project references and the production domain. Check filters, week and network before assuming data is missing. |
-| One server still has an old secret | Update all trusted servers. If an old credential was exposed, revoke or rotate it, then retire old deployments. |
+| Local works, Vercel fails | Check the project, source commit, Production scope and all secret names. Inspect Vercel Runtime Logs privately. |
+| Login rejected or rate limited | Use lowercase `admin` and the plain password paired with the configured verifier. Wait one minute after repeated failures. |
+| Tables appear empty or data differs | Stop edits. Compare owner counts from step 3, local online counts, project references and the production domain. Check filters, week and network before assuming data is missing. |
+
+### Forgotten passwords
+
+| What is missing? | Recovery |
+| --- | --- |
+| Plain planner password or verifier | Check your password manager. The verifier is one-way. If necessary, generate a new pair with `npm.cmd run auth:generate`. Save the plain password and configure the matching `PLANNER_PASSWORD_HASH` on each server. A server using the new verifier rejects sessions created with the previous one. Planner records and the database password are unchanged. |
+| Database role password | Check your password manager or the trusted local `.env.local`. If recovery is impossible, follow [step 4](#4-connect-with-the-restricted-database-role) to issue a password and rebuild `PLANNER_DATABASE_URL`. This revokes planner sessions. The plain admin password stays the same. |
+| Certificate file | Download the public root from the Supabase project. Follow [Certificate setup](#certificate-setup). |
+
+Restart the local server after editing `.env.local`. For hosted settings, see [Vercel’s environment variable documentation](https://vercel.com/docs/environment-variables). Verify sign-in on each server after password recovery.
+
+### Final checklist for hosted access
+
+- [ ] Local format and online checks pass. The four table counts are as expected.
+- [ ] Seven runtime tables show RLS and the restricted role policy.
+- [ ] The local and hosted apps accept the same planner login.
+- [ ] Vercel Production uses the reviewed commit and intended secrets. No private values appear in Git.
+- [ ] The phone can read and update a test note, then reload with the laptop off.
+- [ ] The sample note is deleted and credentials are saved privately.
 
 For help, share only the step number, failed check label and redacted error code. Never share your full URL, verifier, password, cookies or SQL result containing a generated password.
