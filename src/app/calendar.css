@@ -36,7 +36,7 @@
 .cal-head button:hover { background-color: #ffffff06; }
 .time-axis, .column { position: relative; height: calc(24 * var(--hour)); }
 .time-axis { background: #161622; }
-.time-axis span { height: var(--hour); display: block; padding: 8px 12px 0 0; text-align: right; font-size: 11px; color: #aaa7c1; font-weight: 490; font-variant-numeric: tabular-nums; }
+.time-axis span { height: var(--hour); display: block; padding: 8px 12px 0 0; text-align: right; font-size: 12px; color: #b6b3cc; font-weight: 490; font-variant-numeric: tabular-nums; }
 .column { border-left: 1px solid #ffffff10; min-width: 0; }
 .column.today { background: #9972ff0e; box-shadow: inset 1px 0 #a386fc26, inset -1px 0 #a386fc26; }
 .slot {
@@ -45,6 +45,8 @@
 }
 .slot:focus-visible, .slot:hover { background: #a07eff0d; }
 .slot:focus-visible::after, .slot:hover::after { content: '+'; font-size: 21px; font-weight: 360; }
+.slot.drop-target { background: #956cff33; outline: 2px dashed var(--accent); outline-offset: -4px; }
+.slot.drop-target::after { content: attr(data-time); font-size: 13px; font-weight: 570; }
 .now-line {
     position: absolute; top: calc(var(--start) * var(--hour) / 60); pointer-events: none; z-index: 3;
     background: #ff7094; height: 2px; width: 100%;
@@ -85,9 +87,12 @@
 .event-check:hover i { box-shadow: 0 0 0 4px #ffffff15; }
 .event-more { bottom: 0; opacity: .7; }
 .event-more:hover { opacity: 1; }
-.event:not(.agenda-event)[style] { container-type: size; }
+.event:not(.agenda-event) { container-type: size; }
+@container (max-height: 138px) {
+    .event .event-type, .event .event-flag { display: none; }
+}
 @container (max-height: 111px) {
-    .event .event-type, .event .event-flag, .event .event-detail { display: none; }
+    .event .event-detail { display: none; }
     .event-body { padding-top: 7px; gap: 4px; }
     .event-body time { max-width: calc(100% - 14px); }
 }
@@ -97,6 +102,7 @@
     .event-body strong { max-width: calc(100% - 15px); }
 }
 @container (max-height: 43px) { .event-body time { display: none; } }
+@container (max-width: 132px) { .event-body time { font-size: 10px; letter-spacing: -.025em; } }
 @container (max-width: 115px) {
     .event-body { padding-inline: 5px; }
     .event-body strong { font-size: 12px; }
@@ -137,7 +143,7 @@
     .date-jump { font-size: 14px; }
     .view-switch button { padding: 0 9px; }
 }
-@media(max-width: 970px) {
+@media(max-width: 1160px) {
     .view-switch span { display: none; }
     .filter-tag { max-width: 94px; }
 }
@@ -163,5 +169,5 @@
     .event-body time { font-size: 12px; }
     .event-more, .event-check { width: 40px; height: 36px; }
 }
-@media(max-height: 790px) { .calendar { --hour: 75px; --head: 66px; } }
+@media(max-height: 790px) and (min-width: 769px) { .calendar { --hour: 75px; --head: 66px; } }
 @media(max-width: 360px) { .toolbar { gap: 9px 4px; } .date-jump { font-size: 12px; } .date-nav .icon-btn { width: 26px; } }

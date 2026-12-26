@@ -1,23 +1,11 @@
-@import "tailwindcss";
-@import "tw-animate-css";
 @import "./shell.css";
 @import "./forms.css";
 @import "./collections.css";
-@custom-variant dark (&:is(.dark *));
-@theme inline {
-    --font-sans: var(--font-inter), system-ui, sans-serif;
-    --color-background: var(--bg);
-    --color-foreground: var(--text);
-    --color-popover: var(--panel);
-    --color-popover-foreground: var(--text);
-    --color-border: var(--line);
-}
 
 :root {
     color-scheme: dark;
     --bg: #0e0e19;
     --panel: #171725;
-    --raised: #202033;
     --line: #ffffff17;
     --muted: #a5a4be;
     --text: #f5f4ff;
@@ -30,9 +18,17 @@
     --gutter: clamp(18px, 2.25vw, 42px);
 }
 
-* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #414159 transparent; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 var(--font-inter), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-h1, h2, h3, p { margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+* { scrollbar-width: thin; scrollbar-color: #414159 transparent; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 'Inter Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, fieldset, button, input, select, textarea { margin: 0; }
+fieldset, button, input, select, textarea { padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; }
+button { appearance: button; }
+input::placeholder, textarea::placeholder { color: #85829a; opacity: 1; }
+select option { background: var(--panel); color: var(--text); }
+a { color: inherit; text-decoration: none; }
+small { font-size: 80%; }
 h1, h2, h3, strong { font-weight: 630; }
 h1 { font-size: 25px; letter-spacing: -.045em; }
 h2 { font-size: 18px; letter-spacing: -.025em; }
@@ -42,7 +38,7 @@ button, a, select, input[type=checkbox] { cursor: pointer; touch-action: manipul
 button, a { -webkit-tap-highlight-color: transparent; transition: background-color 120ms, color 120ms, border-color 120ms; }
 button:disabled { opacity: .55; cursor: default; }
 button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-svg { flex: none; stroke-width: 1.8; }
+svg { display: block; flex: none; stroke-width: 1.8; }
 ::selection { background: #7b57ca; color: white; }
 .line, .btn, .icon-btn { display: flex; align-items: center; gap: 8px; }
 .btn, .icon-btn {

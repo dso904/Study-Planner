@@ -71,12 +71,10 @@ input[type=checkbox] { accent-color: #9574ff; width: 17px; height: 17px; flex-sh
     .form-row, .form-row.schedule-fields { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
     .schedule-fields label:first-child, .form-row label:only-child { grid-column: 1/-1; }
 }
+.print-sheet { display: none; }
 @media print {
-    body, html { color-scheme: light; background: white; }
-    body:has(.print-modal) * { visibility: hidden; }
-    .app-shell:has(.print-modal), .app-shell:has(.print-modal) .workspace, .topbar:has(.print-modal) { display: contents; }
-    .print-modal[open], .print-modal .modal-inner, .print-modal .fields { position: static; display: block; width: 100%; max-width: none; max-height: none; overflow: visible; background: white; border: none; box-shadow: none; }
-    .print-modal::backdrop { background: none; }
-    .print-modal .modal-head, .print-modal footer, .print-modal label, .app-shell:has(.print-modal) :is(.sidebar, main, .topbar > :not(dialog)) { display: none; }
-    body .print-modal article, body .print-modal article * { color: black; visibility: visible; }
+    body:has(.print-sheet) { color-scheme: light; background: white; color: black; }
+    body:has(.print-sheet) > :not(.print-sheet), dialog.print-modal[open] { display: none; }
+    .print-sheet { display: block; }
+    .print-sheet p { color: #222; white-space: pre-wrap; }
 }

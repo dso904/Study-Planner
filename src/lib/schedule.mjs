@@ -10,6 +10,11 @@ export function duration(task) {
     return start === null || end === null ? 0 : (end - start + 1440) % 1440;
 }
 
+export function endTime(start, length) {
+    const end = (minutes(start) + length) % 1440;
+    return String(Math.floor(end / 60)).padStart(2, '0') + ':' + String(end % 60).padStart(2, '0');
+}
+
 export function spanLabel(total) {
     const hours = Math.floor(total / 60);
     const remainder = total % 60;

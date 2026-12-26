@@ -1,3 +1,4 @@
+.splash { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; text-align: center; }
 .app-shell {
     height: 100vh; height: 100dvh; display: flex; overflow: hidden;
     background: radial-gradient(ellipse at 68% -30%, #33245266, transparent 57%), var(--bg);

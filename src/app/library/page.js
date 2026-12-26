@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { LibraryBig, Plus, Search } from 'lucide-react';
 import { SUBJECTS, useBookActions } from '@/lib/atoms';
+import { hasChanged } from '@/lib/planner.mjs';
 import { DeleteButton, Modal, SubjectIcon, subjects } from '@/components/shared';
 
 function BookEditor({ book, subject, close }) {
@@ -12,7 +13,7 @@ function BookEditor({ book, subject, close }) {
     async function save(event, remove = false) {
         event?.preventDefault();
         if (busy) return;
-        if (book && books.find(b => b.id === book.id)?.updated_at !== book.updated_at) {
+        if (hasChanged(books, book)) {
             return setError('This book changed. Reopen it to see the latest version.');
         }
         const fields = remove ? {} : Object.fromEntries(new FormData(event.currentTarget));
@@ -26,7 +27,7 @@ function BookEditor({ book, subject, close }) {
     }
     return <Modal title={book ? 'Edit book' : 'Add book'} icon={<LibraryBig/>} onClose={close}>
         <form onSubmit={save}>
-            <div className="fields">
+            <fieldset className="fields" disabled={busy}>
                 <label>Title<input data-focus required name="title" placeholder="Book title" defaultValue={book?.title} maxLength={300}/></label>
                 <label>Subject<select name="subject_id" defaultValue={book?.subject_id || subject || SUBJECTS[0].id} disabled={!!book}>
                     {SUBJECTS.map(s => <option value={s.id} key={s.id}>{s.name}</option>)}
@@ -36,7 +37,7 @@ function BookEditor({ book, subject, close }) {
                     <label>Publisher<input name="publisher" defaultValue={book?.publisher} maxLength={300}/></label>
                 </div>
                 {error && <p role="alert">{error}</p>}
-            </div>
+            </fieldset>
             <footer>
                 {book && <DeleteButton onDelete={() => save(null, true)}/>}
                 <button type="button" className="btn" onClick={close}>Cancel</button>
@@ -76,6 +77,6 @@ export default function LibraryPage() {
             <button className="empty-cover" onClick={add}><Plus/>Add book</button>
         </div>
         {items.length === 0 && <p>{books.length ? 'No books match this filter.' : 'Add a book to link it to your study sessions.'}</p>}
-        {editor && <BookEditor {...editor} close={() => setEditor(null)}/>}
+        {editor && <BookEditor {...editor} close={() => setEditor(active => active === editor ? null : active)}/>}
     </>;
 }

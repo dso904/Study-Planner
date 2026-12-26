@@ -10,3 +10,6 @@ telemetry-id
 .vscode/
 .next/
 node_modules/
+docs/
+tests/
+*.md

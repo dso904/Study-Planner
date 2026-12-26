@@ -1,6 +1,8 @@
 # Deploy Day Planner on Vercel with Supabase
 
-**Keep the existing Supabase project** if it contains your planner data. The app uses one shared planner and one login named `admin`. All devices should open the same production URL. A new Supabase project starts empty.
+**Keep the existing Supabase project** if it contains your planner data. The app uses one shared planner and one login named `admin`. Use the production HTTPS address on your phone. A trusted local server can share the same data when it points to that database. A new Supabase project starts empty.
+
+**Already migrated?** If the four tables are in `day_planner` and you already have working credentials, reuse them and skip initial credential generation, migration and rotation. This cleanup adds no new schema or credential requirements.
 
 ## Where the credentials go
 
@@ -50,22 +52,35 @@ postgresql://day_planner_app.<PROJECT_REF>:<ONE_TIME_PASSWORD>@<POOLER_HOST>:654
 
 Use the exact pooler hostname shown for your project, ending in `.pooler.supabase.com`. Omit query parameters. The server configures TLS verification directly. If verification requires a private CA, use the root certificate from the project's database settings as `PLANNER_DATABASE_CA` in PEM form, with either real line breaks or literal `\n`. Never turn off certificate checks. See [Supabase connection guidance](https://supabase.com/docs/guides/database/connecting-to-postgres) and [Postgres roles](https://supabase.com/docs/guides/database/postgres/roles).
 
-## 4. Configure Vercel and deploy
+## 4. Test locally against the shared database
+
+1. Install Node.js 24, open the repository in a terminal and run `npm ci`. Run `npm run check` for lint, isolated database tests and a production build. These checks require no login or live data.
+2. If `.env.local` is missing, copy [.env.example](.env.example) to `.env.local`. Keep that file private. Set `PLANNER_DATABASE_URL` to the restricted URL from step 3 and `PLANNER_PASSWORD_HASH` to the verifier from step 1. Use the same values in Vercel Production. Only trusted local code should have access to live data. Use separate test credentials and a test database when experimenting.
+3. Run `npm run config:check`, then `npm run config:check -- --online`. The second command checks permissions and table counts with read-only queries. Resolve any failures before continuing.
+4. Run `npm run dev` and open [localhost](http://localhost:3000). Sign in with `admin` and the saved admin password. Restart the server after changing settings. A change made here affects every device connected to this database.
+
+## 5. Prepare GitHub Desktop
+
+1. Select this existing repository in GitHub Desktop. Review the Changes tab, including deletions, the lockfile, scripts, tests, SQL files, docs, `public/twilight.webp` and `src/app/icon.svg` where applicable.
+2. Only `.env.example` should be included among environment files. Keep credentials, private backups, `.next`, `.vercel` and `node_modules` out of commits. Old commits contain the legacy shared secret. Retire the old policy and [revoke any exposed credentials](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) before sharing history.
+3. Commit the reviewed changes locally. If the production branch deploys automatically, wait to push until the migration is complete and Vercel Production has the correct secrets.
+
+## 6. Configure Vercel and deploy
 
 1. Open your existing Vercel project or import the repository as Next.js. Use Node.js 24 and the default Next.js build settings.
 2. Under **Settings → Environment Variables**, add both required values in the table above. Select **Production** and **Secret** (called Sensitive in some dashboards). Paste values without quotes, variable names or extra whitespace. Save the reusable originals in a password manager. [Vercel Secrets are write-only after saving](https://vercel.com/docs/environment-variables/sensitive-environment-variables).
 3. Remove obsolete planner settings from every environment, including `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_APP_SECRET`, `PLANNER_SESSION_SECRET` and their public variants. Review older preview deployments, integrations and keys for exposure. If a privileged Supabase key or owner password ever leaked, rotate it separately. Removing Git text alone cannot revoke a credential.
 4. Give previews and development separate test credentials and a separate database, or leave them unconfigured. A preview of unreviewed code should never receive production credentials.
-5. Deploy the updated repository with the new and modified files, including the lockfile and server routes. Exclude all real environment files. [Environment changes require a new deployment](https://vercel.com/docs/environment-variables). Disable obsolete deployments that still serve the legacy app. Never restore the leaked policy to roll back. Restore a verified backup into an isolated project if recovery is needed.
+5. Use **Push origin** in GitHub Desktop for the configured remote. Deploy the reviewed commit through the connected production branch, or import the repository into Vercel if this is the first deployment. Exclude all real environment files. [Environment changes require a new deployment](https://vercel.com/docs/environment-variables). Disable obsolete deployments that still serve the legacy app. Never restore the leaked policy to roll back. Restore a verified backup into an isolated project if recovery is needed.
 
-## 5. Verify on laptop and phone
+## 7. Verify on laptop and phone
 
 - Open the **same HTTPS production domain** on both devices. Use `admin` and the step 1 password on each.
-- Check known older tasks, books, chapters and notes. Create a temporary note on one device. The other should receive it within the next 15-second foreground check plus network time, or on returning to the tab. Close open editors before checking. Edit the note on the second device and delete it on the first.
+- Check known older tasks, books, chapters and notes. Create a temporary note on one device. The other should receive it within the next 15-second foreground check plus network time, or on returning to the tab. Leave Quick notes open while testing. Edit the note on the second device and check the change locally, then delete the test note. Verify deletion on both devices.
 - Confirm logout on one device leaves the other session active. If an edit conflicts, the latest server record wins. Review that version before reapplying your changes.
 
-## Optional local development and diagnostics
+## Troubleshooting
 
-Copy [.env.example](.env.example) to `.env.local` if it does not exist. Populate only the server settings using a separate development project. The existing local file has blank settings. Run `npm run config:check` to validate the format. Run `npm run config:check -- --online` to check the role, triggers and counts using read-only queries. Then run `npm run dev`. The tests use isolated storage and need no production credentials.
+If records differ, confirm both servers use the same Supabase project and schema. Check the selected week, subject filter, device time zone and network. Reloading GitHub or pushing code does not synchronize records. The app checks for changes when the tab is active or regains focus. An open draft stays local until saved.
 
-If login fails, check the deployment scope, password hash, pooler region, database role, certificate and migration first. The unchanged login form uses the same generic message for several failures. Repeated attempts can trigger a one-minute cooldown. A new login verifier invalidates previous sessions once all instances use it. To force immediate logout everywhere, run `delete from day_planner.sessions;` as the owner and retire old deployments.
+If login fails, check the deployment scope, password hash, pooler region, database role, certificate and migration first. Repeated attempts can trigger a one-minute cooldown. A new login verifier invalidates previous sessions once all instances use it. To force immediate logout everywhere, run `delete from day_planner.sessions;` as the owner and retire old deployments.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { CalendarDays, Check, CheckCheck, SkipForward } from 'lucide-react';
 import { useTaskActions, chaptersAtom } from '@/lib/atoms';
@@ -12,12 +12,15 @@ import { DeleteButton, subjects, SubjectIcon } from '@/components/shared';
 export default function BacklogsPage() {
     const { updateTask, deleteTask } = useTaskActions();
     const tasks = useAtomValue(backlogAtom);
-    const chapters = new Map(useAtomValue(chaptersAtom).map(c => [c.id, c.name]));
+    const allChapters = useAtomValue(chaptersAtom);
+    const chapters = useMemo(() => new Map(allChapters.map(c => [c.id, c.name])), [allChapters]);
+    const [limit, setLimit] = useState(50);
     const today = useAtomValue(todayAtom);
     const edit = useSetAtom(editorAtom);
     const [selected, setSelected] = useState(new Set());
-    const active = tasks.filter(t => selected.has(t.id));
-    const all = active.length === tasks.length;
+    const visible = tasks.slice(0, limit);
+    const active = visible.filter(t => selected.has(t.id));
+    const all = active.length === visible.length;
     const toggle = id => {
         const next = new Set(selected);
         if (next.has(id)) next.delete(id);
@@ -35,8 +38,9 @@ export default function BacklogsPage() {
     return <>
         <div className="bulk">
             <label><input type="checkbox" checked={all}
-                onChange={() => setSelected(new Set(all ? [] : tasks.map(t => t.id)))}/>
-                {active.length ? active.length + ' selected' : 'Select all (' + tasks.length + ')'}</label>
+                onChange={() => setSelected(new Set(all ? [] : visible.map(t => t.id)))}/>
+                {active.length ? active.length + ' selected' : visible.length < tasks.length
+                    ? 'Select shown (' + visible.length + ' of ' + tasks.length + ')' : 'Select all (' + tasks.length + ')'}</label>
             {active.length > 0 && <>
                 <button className="btn" onClick={() => bulk({ status: 'done' })}><Check/>Done</button>
                 <button className="btn" onClick={() => bulk({ date: today })}><CalendarDays/>Today</button>
@@ -46,7 +50,7 @@ export default function BacklogsPage() {
             </>}
         </div>
         <div className="backlog-list">
-            {tasks.map(task => {
+            {visible.map(task => {
                 const days = dayjs(today).diff(task.date, 'day');
                 return <div className="backlog-row" key={task.id} style={{ '--tint': subjects[task.subject_id]?.color }}>
                     <input type="checkbox" aria-label={'Select ' + task.title} checked={selected.has(task.id)} onChange={() => toggle(task.id)}/>
@@ -60,5 +64,8 @@ export default function BacklogsPage() {
                 </div>;
             })}
         </div>
+        {tasks.length > limit && <button className="btn" onClick={() => setLimit(limit + 50)}>
+            Show more ({tasks.length - limit} remaining)
+        </button>}
     </>;
 }

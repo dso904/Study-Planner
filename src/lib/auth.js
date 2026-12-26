@@ -6,7 +6,7 @@ import { plannerSync } from './api.js';
 import { tasksAtom, notesAtom, booksAtom, chaptersAtom, notesPanelOpenAtom, hydrationStatusAtom } from './atoms.js';
 
 const endpoint = '/api/session';
-const authenticated = atom(false);
+const authenticated = atom(null);
 let confirmed = false;
 let revision = 0;
 let logout = Promise.resolve();
@@ -63,6 +63,7 @@ export async function verifyCredentials(username, password) {
     try {
         const result = await sessionRequest('POST', { username, password });
         if (result) {
+            confirmed = true;
             markLogout(false);
             expiresAt = Date.now() + result.remaining * 1000;
         }
@@ -73,16 +74,6 @@ export async function verifyCredentials(username, password) {
         }
         throw error;
     }
-}
-
-// Synchronous adapter for the existing gate. Only the server can issue a session.
-export function createSession() {
-    revision++;
-    confirmed = true;
-}
-
-export function isSessionValid() {
-    return confirmed;
 }
 
 export function destroySession() {
@@ -109,26 +100,27 @@ isAuthenticatedAtom.onMount = set => {
         set(false);
     };
     const check = async () => {
-        if (checking || logoutPending()) return;
+        if (checking) return;
+        if (logoutPending()) {
+            if (!confirmed) set(false);
+            return;
+        }
         checking = true;
         const started = revision;
         try {
             const result = await sessionRequest('GET');
-            if (!active || started !== revision || logoutPending()) return;
+            if (!active || started !== revision) return;
+            if (logoutPending()) return expire();
             if (!result) expire();
             else {
                 expiresAt = Date.now() + result.remaining * 1000;
                 confirmed = true;
                 set(true);
-                // A form opened on an older record must keep its original version
-                // until save, so a simultaneous edit on another device conflicts.
-                if (!document.querySelector('[role="dialog"]') &&
-                    !document.activeElement?.matches('input, textarea, [contenteditable=true]')) {
-                    await plannerSync.refresh(result.version);
-                }
+                // Editors keep their own draft and compare versions on submit.
+                await plannerSync.refresh(result.version);
             }
         } catch {
-            if (active && started === revision && confirmed && Date.now() >= expiresAt) expire();
+            if (active && started === revision && (!confirmed || Date.now() >= expiresAt)) expire();
         } finally {
             checking = false;
         }

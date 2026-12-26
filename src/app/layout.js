@@ -1,8 +1,6 @@
 import './globals.css';
-import { Inter } from 'next/font/google';
+import '@fontsource-variable/inter';
 import ClientLayout from '@/components/client-layout';
-
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
 
 export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#10101b' };
 export const metadata = {
@@ -11,7 +9,7 @@ export const metadata = {
 };
 
 export default function RootLayout({ children }) {
-    return <html lang="en" className={'dark ' + inter.variable}>
+    return <html lang="en">
         <body><ClientLayout>{children}</ClientLayout></body>
     </html>;
 }

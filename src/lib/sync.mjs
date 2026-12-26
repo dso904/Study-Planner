@@ -14,7 +14,7 @@ function replace(rows, id, record, index) {
 export function createSync({ read, send, report }) {
     const pending = new Map();
     let loading, targets, version;
-    const ready = new Set();
+    const listeners = new Set();
 
     async function drain(entry) {
         let saved = true;
@@ -131,10 +131,11 @@ export function createSync({ read, send, report }) {
                 });
             }
             version = changed.size ? undefined : result.revision;
-            for (const notify of ready) notify();
+            for (const notify of listeners) notify('done');
         }).catch(() => {
             if (loading === job) {
                 version = undefined;
+                for (const notify of listeners) notify('error');
                 throw new Error('Planner load failed');
             }
         }).finally(() => {
@@ -165,10 +166,10 @@ export function createSync({ read, send, report }) {
         if (targets && latest !== version) return load(targets);
     }
 
-    function onReady(callback) {
-        ready.add(callback);
-        return () => ready.delete(callback);
+    function onStatus(callback) {
+        listeners.add(callback);
+        return () => listeners.delete(callback);
     }
 
-    return { change, load, flush, reset, disconnect, refresh, onReady };
+    return { change, load, flush, reset, disconnect, refresh, onStatus };
 }

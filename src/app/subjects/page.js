@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Plus, Pencil, BookOpen } from 'lucide-react';
 import { useChapterActions, SUBJECTS } from '@/lib/atoms';
+import { hasChanged } from '@/lib/planner.mjs';
 import { DeleteButton, Modal, Progress, SubjectIcon } from '@/components/shared';
 
 const statuses = { not_started: 'Not started', in_progress: 'In progress', completed: 'Completed' };
@@ -15,7 +16,7 @@ function ChapterForm({ subject, chapter, close }) {
     const save = async (e, remove = false) => {
         e?.preventDefault();
         if (busy) return;
-        if (chapter && chapters.find(c => c.id === chapter.id)?.updated_at !== chapter.updated_at) {
+        if (hasChanged(chapters, chapter)) {
             return setError('This chapter changed. Close and reopen it to review the latest version.');
         }
         setBusy(true);
@@ -27,10 +28,10 @@ function ChapterForm({ subject, chapter, close }) {
     };
     return <Modal title={chapter ? 'Edit chapter' : 'New chapter'} icon={<BookOpen/>} onClose={close}>
         <form onSubmit={save}>
-            <div className="fields">
+            <fieldset className="fields" disabled={busy}>
                 <label>{subject.name} chapter<input data-focus value={name} onChange={e => setName(e.target.value)} required placeholder="Chapter name" maxLength={300}/></label>
                 {error && <p role="alert">{error}</p>}
-            </div>
+            </fieldset>
             <footer>
                 {chapter && <DeleteButton onDelete={() => save(null, true)}/>}
                 <button type="button" className="btn" onClick={close}>Cancel</button>
@@ -71,6 +72,6 @@ export default function SubjectsPage() {
                 </section>;
             })}
         </div>
-        {editor && <ChapterForm {...editor} close={() => setEditor(null)}/>}
+        {editor && <ChapterForm {...editor} close={() => setEditor(active => active === editor ? null : active)}/>}
     </>;
 }

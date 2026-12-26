@@ -14,12 +14,16 @@ import ErrorBoundary from './error-boundary';
 import LoginPage from './login-page';
 import QuickNotes from './quick-notes/quick-notes';
 import TaskModal from './tasks/task-modal';
+import { Brand } from './shared';
 
-function DataNotice() {
+function Workspace({ children }) {
     const status = useAtomValue(hydrationStatusAtom);
-    if (status === 'error') return <div className="notice" role="alert">Couldn’t refresh your planner.
-        <button className="btn" onClick={() => location.reload()}>Retry</button></div>;
-    return null;
+    if (status === 'idle') return <p role="status" className="page">Loading your planner…</p>;
+    return <>
+        {status === 'error' && <div className="notice" role="alert">Couldn’t refresh your planner.
+            <button className="btn" onClick={() => location.reload()}>Retry</button></div>}
+        {children}
+    </>;
 }
 
 function Shell({ children }) {
@@ -34,6 +38,7 @@ function Shell({ children }) {
             setFilter('');
         }
     }, [authenticated, setEditor, setFilter]);
+    if (authenticated === null) return <div className="splash" role="status"><Brand/></div>;
     if (!authenticated) return <LoginPage />;
     return <div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
         <a className="skip" href="#main">Skip to content</a>
@@ -41,10 +46,11 @@ function Shell({ children }) {
         <Sidebar />
         <div className="workspace">
             <Topbar />
-            <DataNotice />
-            <main key={path} id="main" className={path === '/' ? 'planner-page' : 'page'}>
-                {children}
-            </main>
+            <Workspace>
+                <main key={path} id="main" className={path === '/' ? 'planner-page' : 'page'}>
+                    {children}
+                </main>
+            </Workspace>
         </div>
         <QuickNotes />
         <TaskModal />

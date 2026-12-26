@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { atom, createStore } from 'jotai/vanilla';
-import { getWeekDays, inWeek, formatTime } from '../src/lib/dates.js';
-import { isBacklog, editTask } from '../src/lib/planner.mjs';
+import { getWeekDays, inWeek, getTimeSlots } from '../src/lib/dates.js';
+import { isBacklog, editTask, hasChanged } from '../src/lib/planner.mjs';
 import { createSync } from '../src/lib/sync.mjs';
 
 test('weeks contain seven local dates, including across the year boundary', () => {
@@ -10,8 +10,10 @@ test('weeks contain seven local dates, including across the year boundary', () =
     for (const { date } of getWeekDays(start)) assert.ok(inWeek(date, start));
     assert.equal(inWeek('2026-12-27T23:59', start), false);
     assert.equal(inWeek('2027-01-04', start), false);
-    assert.equal(formatTime('24:78'), '—');
-    assert.equal(formatTime('00:00'), '12:00 AM');
+    const hours = getTimeSlots();
+    assert.equal(hours.length, 24);
+    assert.deepEqual(hours[0], { time: '00:00', label: '12 AM' });
+    assert.deepEqual(hours[23], { time: '23:00', label: '11 PM' });
 });
 
 test('completion, skipping and rescheduling resolve explicit backlog flags', () => {
@@ -29,6 +31,47 @@ test('completion, skipping and rescheduling resolve explicit backlog flags', () 
 });
 
 const item = { id: 'a', text: 'first', done: false, updated_at: 'v1' };
+
+test('an open editor detects a newer version or deletion without losing its draft', () => {
+    const draft = { ...item, text: 'draft' };
+    assert.equal(hasChanged([item], draft), false);
+    assert.equal(hasChanged([{ ...item, updated_at: 'v2' }], draft), true);
+    assert.equal(hasChanged([], draft), true);
+    assert.equal(hasChanged([], null), false);
+    assert.equal(draft.text, 'draft');
+});
+
+test('failed background refreshes notify the workspace and recover on retry', async () => {
+    const states = [];
+    let offline = false;
+    const sync = createSync({
+        read: async () => {
+            if (offline) throw new Error('offline');
+            return { version: '1', data: [] };
+        },
+    });
+    const unsubscribe = sync.onStatus(value => states.push(value));
+    await sync.load({ notes: () => {} });
+    offline = true;
+    await assert.rejects(sync.refresh('2'), /load failed/);
+    offline = false;
+    await sync.refresh('1');
+    unsubscribe();
+    await sync.refresh('2');
+    assert.deepEqual(states, ['done', 'error', 'done']);
+});
+
+test('a stale request cannot mark a new session ready after logout', async () => {
+    let resolve;
+    const sync = createSync({ read: () => new Promise(done => { resolve = done; }) });
+    const states = [];
+    sync.onStatus(value => states.push(value));
+    const load = sync.load({ notes: () => assert.fail('stale records applied') });
+    sync.reset();
+    resolve({ version: '1', data: [item] });
+    await load;
+    assert.deepEqual(states, []);
+});
 
 function setup(rows = [item], read) {
     const store = createStore();
@@ -171,4 +214,14 @@ test('a failed table leaves the entire previous snapshot intact', async () => {
     });
     await assert.rejects(sync.load({ notes: set, tasks: () => {} }));
     assert.deepEqual(rows(), [item]);
+});
+
+test('editors learn when their queued write commits or fails', async () => {
+    const { change, requests } = setup();
+    const saved = change('update', { text: 'two' });
+    requests[0].resolve({ data: { ...item, text: 'two', updated_at: 'v2' } });
+    assert.equal(await saved, true);
+    const failed = change('update', { text: 'three' });
+    requests[1].reject(new Error('offline'));
+    assert.equal(await failed, false);
 });

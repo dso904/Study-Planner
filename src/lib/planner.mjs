@@ -1,3 +1,10 @@
+// A refresh can replace or delete a row while its editor is open.
+export function hasChanged(records, original) {
+    if (!original) return false;
+    const current = records.find(row => row.id === original.id);
+    return !current || current.updated_at !== original.updated_at;
+}
+
 export function normalizeTask(task) {
     if (task.is_backlog && (task.status === 'done' || task.status === 'skipped')) {
         return { ...task, is_backlog: false };

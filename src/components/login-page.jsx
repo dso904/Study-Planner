@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useSetAtom } from 'jotai';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
-import { isAuthenticatedAtom, verifyCredentials, createSession } from '@/lib/auth';
+import { isAuthenticatedAtom, verifyCredentials } from '@/lib/auth';
 import { Brand } from './shared';
 
 export default function LoginPage() {
@@ -19,7 +19,6 @@ export default function LoginPage() {
         setError('');
         try {
             if (await verifyCredentials(data.get('username').trim(), data.get('password'))) {
-                createSession();
                 setAuth(true);
             } else setError('Check your username and password.');
         } catch (err) {
