@@ -15,12 +15,12 @@ const categories = {
     test: 'Test / assignment', school: 'School', tuition: 'Tuition', others: 'Others',
 };
 
-function TaskForm({ task, date, time = '09:00', subject = '', moving, close }) {
+function TaskForm({ task, date, time = '09:00', moving, close }) {
     const { tasks, addTask, updateTask, deleteTask } = useTaskActions();
     const [form, setForm] = useState(() => moving ? {
         ...task, date, start_time: time, end_time: endTime(time, duration(task)),
     } : task ? { ...task } : {
-        id: crypto.randomUUID(), title: '', subject_id: subject, chapter_id: '', book_id: '',
+        id: crypto.randomUUID(), title: '', subject_id: '', chapter_id: '', book_id: '',
         category: 'lecture', priority: 'medium', status: 'pending', date, start_time: time,
         end_time: endTime(time, 60), notes: '',
         is_backlog: false, original_date: null,

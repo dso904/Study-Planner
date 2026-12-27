@@ -18,8 +18,8 @@ todayAtom.onMount = set => {
     };
 };
 
-export const filterAtom = atom('');
 export const editorAtom = atom(null);
+export const plannerDayAtom = atom(null);
 export const backlogAtom = atom(get => {
     const today = get(todayAtom);
     return get(tasksAtom).filter(t => isBacklog(t, today)).sort((a, b) => b.date.localeCompare(a.date));

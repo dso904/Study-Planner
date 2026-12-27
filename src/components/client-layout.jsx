@@ -5,8 +5,8 @@ import { Provider, useAtomValue, useSetAtom } from 'jotai';
 import { Toaster } from 'sonner';
 import { usePathname } from 'next/navigation';
 import { isAuthenticatedAtom } from '@/lib/auth';
-import { hydrationStatusAtom, sidebarCollapsedAtom } from '@/lib/atoms';
-import { editorAtom, filterAtom } from '@/lib/view';
+import { hydrationStatusAtom } from '@/lib/atoms';
+import { editorAtom, plannerDayAtom } from '@/lib/view';
 import Sidebar from './layout/sidebar';
 import Topbar from './layout/topbar';
 import StoreHydrator from './store-hydrator';
@@ -28,19 +28,18 @@ function Workspace({ children }) {
 
 function Shell({ children }) {
     const authenticated = useAtomValue(isAuthenticatedAtom);
-    const collapsed = useAtomValue(sidebarCollapsedAtom);
     const path = usePathname();
     const setEditor = useSetAtom(editorAtom);
-    const setFilter = useSetAtom(filterAtom);
+    const setPlannerDay = useSetAtom(plannerDayAtom);
     useEffect(() => {
         if (!authenticated) {
             setEditor(null);
-            setFilter('');
+            setPlannerDay(null);
         }
-    }, [authenticated, setEditor, setFilter]);
+    }, [authenticated, setEditor, setPlannerDay]);
     if (authenticated === null) return <div className="splash" role="status"><Brand/></div>;
     if (!authenticated) return <LoginPage />;
-    return <div className={'app-shell' + (collapsed ? ' collapsed' : '')}>
+    return <div className="app-shell">
         <a className="skip" href="#main">Skip to content</a>
         <StoreHydrator />
         <Sidebar />

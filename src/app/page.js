@@ -4,10 +4,10 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'rea
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
     CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Ellipsis, Flag,
-    List, Columns3, Plus, X, SkipForward, PencilLine, RotateCcw,
+    List, Columns3, Plus, SkipForward, PencilLine, RotateCcw,
 } from 'lucide-react';
-import { SUBJECTS, chaptersAtom, booksAtom, useWeekNavigation, useTaskActions } from '@/lib/atoms';
-import { filterAtom, todayAtom, editorAtom } from '@/lib/view';
+import { chaptersAtom, booksAtom, useWeekNavigation, useTaskActions } from '@/lib/atoms';
+import { todayAtom, editorAtom, plannerDayAtom } from '@/lib/view';
 import { dayjs, getWeekDays, getWeekRangeLabel, getTimeSlots } from '@/lib/dates';
 import { rangeLabel, daySegments, duration, spanLabel } from '@/lib/schedule.mjs';
 import { subjects, SubjectIcon } from '@/components/shared';
@@ -101,12 +101,12 @@ function NowLine() {
     return <div className="now-line" style={{ '--start': now.hour() * 60 + now.minute() }}><span>{now.format('h:mm')}</span></div>;
 }
 
-function CalendarGrid({ days, blocks, links, update, edit, subject, focusDay }) {
+function CalendarGrid({ days, blocks, links, update, edit, focusDay }) {
     const scroll = useRef(null);
     const dragRef = useRef(null);
     const previous = useRef(null);
     useLayoutEffect(() => {
-        // Keep the user's scroll position when data or filters change.
+        // Keep the user's scroll position when tasks change.
         if (previous.current === days) return;
         previous.current = days;
         const el = scroll.current;
@@ -163,7 +163,7 @@ function CalendarGrid({ days, blocks, links, update, edit, subject, focusDay }) 
                 {hours.map((hour, j) => <button key={hour.time} data-index={i * 24 + j} tabIndex={!i && j === 6 ? 0 : -1}
                     className="slot" aria-label={'Add task ' + day.date + ' at ' + hour.label}
                     data-time={hour.label} onDragOver={over} onDragLeave={leave} onDrop={e => drop(e, day.date, hour.time)}
-                    onClick={() => edit({ date: day.date, time: hour.time, subject })}/>)}
+                    onClick={() => edit({ date: day.date, time: hour.time })}/>)}
                 {blocks[i].map(entry => <TaskBlock key={entry.task.id} entry={entry} edit={edit} update={update} dragRef={dragRef}
                     chapter={links.chapters.get(entry.task.chapter_id)} book={links.books.get(entry.task.book_id)}/>)}
                 {day.isToday && <NowLine/>}
@@ -172,16 +172,16 @@ function CalendarGrid({ days, blocks, links, update, edit, subject, focusDay }) 
     </div>;
 }
 
-function Agenda({ days, tasks, links, edit, update, subject }) {
+function Agenda({ days, tasks, links, edit, update }) {
     return <div className="agenda">
         {days.map(day => {
             const items = tasks.filter(t => t.date === day.date).sort((a, b) => (a.start_time || '').localeCompare(b.start_time || ''));
             return <section key={day.date}>
                 <header><h3>{dayjs(day.date).format('dddd, MMM D')}</h3>
                     <span>{spanLabel(items.reduce((sum, t) => sum + duration(t), 0))}</span>
-                    <button className="icon-btn" title="Add task" onClick={() => edit({ date: day.date, subject })}><Plus/></button>
+                    <button className="icon-btn" title="Add task" onClick={() => edit({ date: day.date })}><Plus/></button>
                 </header>
-                {items.length === 0 && <button className="agenda-empty" onClick={() => edit({ date: day.date, subject })}>+ Plan a session</button>}
+                {items.length === 0 && <button className="agenda-empty" onClick={() => edit({ date: day.date })}>+ Plan a session</button>}
                 {items.map(task => <TaskBlock agenda key={task.id} entry={{ task }} edit={edit} update={update}
                     chapter={links.chapters.get(task.chapter_id)} book={links.books.get(task.book_id)}/>)}
             </section>;
@@ -189,7 +189,7 @@ function Agenda({ days, tasks, links, edit, update, subject }) {
     </div>;
 }
 
-const Schedule = memo(function Schedule({ days, agenda, subject, focusDay }) {
+const Schedule = memo(function Schedule({ days, agenda, focusDay }) {
     const { tasks, updateTask } = useTaskActions();
     const chapters = useAtomValue(chaptersAtom);
     const books = useAtomValue(booksAtom);
@@ -198,18 +198,16 @@ const Schedule = memo(function Schedule({ days, agenda, subject, focusDay }) {
         chapters: new Map(chapters.map(c => [c.id, c.name])),
         books: new Map(books.map(b => [b.id, b.title])),
     }), [chapters, books]);
-    const visible = useMemo(() => subject ? tasks.filter(t => t.subject_id === subject) : tasks, [tasks, subject]);
-    const blocks = useMemo(() => daySegments(visible, days, dayjs(days[0].date).subtract(1, 'day').format('YYYY-MM-DD')), [days, visible]);
-    const props = { days, edit, links, update: updateTask, subject };
-    return agenda ? <Agenda {...props} tasks={visible}/> : <CalendarGrid {...props} blocks={blocks} focusDay={focusDay}/>;
+    const blocks = useMemo(() => daySegments(tasks, days, dayjs(days[0].date).subtract(1, 'day').format('YYYY-MM-DD')), [days, tasks]);
+    const props = { days, edit, links, update: updateTask };
+    return agenda ? <Agenda {...props} tasks={tasks}/> : <CalendarGrid {...props} blocks={blocks} focusDay={focusDay}/>;
 });
 
 export default function WeeklyPlannerPage() {
     const { currentWeekStart: start, setCurrentWeekStart: setStart, goToNextWeek, goToPreviousWeek } = useWeekNavigation();
     const today = useAtomValue(todayAtom);
-    const [subject, setSubject] = useAtom(filterAtom);
     const [agenda, setAgenda] = useState(false);
-    const [date, setDate] = useState(null);
+    const [date, setDate] = useAtom(plannerDayAtom);
     const edit = useSetAtom(editorAtom);
     const mobile = useIsMobile();
     const calendar = useRef(null);
@@ -239,11 +237,11 @@ export default function WeeklyPlannerPage() {
     useEffect(() => {
         const shortcut = e => {
             if (e.ctrlKey || e.altKey || e.metaKey || document.querySelector('dialog[open]') || e.target.matches('input, textarea, select')) return;
-            if (e.key.toLowerCase() === 'n') edit({ date: selected, subject });
+            if (e.key.toLowerCase() === 'n') edit({ date: selected });
         };
         document.addEventListener('keydown', shortcut);
         return () => document.removeEventListener('keydown', shortcut);
-    }, [selected, subject, edit]);
+    }, [selected, edit]);
 
     return <div className="schedule" ref={calendar}>
         <div className="toolbar">
@@ -261,7 +259,6 @@ export default function WeeklyPlannerPage() {
             </button>
             <input className="date-input" aria-label="Jump to date" type="date" ref={dateInput} value={selected} onChange={e => jump(e.target.value)}/>
             <button className="btn today-btn" onClick={goToday}>Today</button>
-            {subject && <button className="filter-tag" onClick={() => setSubject('')}>{subjects[subject].name}<X size={13}/></button>}
             <div className="view-switch">
                 <button aria-label={mobile ? 'Day view' : 'Week view'} aria-pressed={!agenda && (mobile || !single)} onClick={() => { setAgenda(false); if (!mobile) setDate(null); }}>
                     <Columns3/><span>Week</span>
@@ -269,15 +266,12 @@ export default function WeeklyPlannerPage() {
                 {!mobile && <button aria-label="Day view" aria-pressed={single} onClick={() => { setAgenda(false); setDate(selected); }}><CalendarDays/><span>Day</span></button>}
                 <button aria-label="Agenda view" aria-pressed={agenda} onClick={() => setAgenda(true)}><List/><span>Agenda</span></button>
             </div>
-            <select className="mobile-filter" value={subject} aria-label="Subject filter" onChange={e => setSubject(e.target.value)}>
-                <option value="">All subjects</option>{SUBJECTS.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </select>
-            <button className="btn primary new-task" title="New task (N)" onClick={() => edit({ date: selected, subject })}><Plus/>New task</button>
+            <button className="btn primary new-task" title="New task (N)" onClick={() => edit({ date: selected })}><Plus/>New task</button>
         </div>
         {mobile && !agenda && <div className="mobile-dates">{week.map(d => <button key={d.date} aria-pressed={d.date === selected}
             className={d.isToday ? 'today' : ''} onClick={() => setDate(d.date)}>
             {d.dayName}<strong>{d.dayNumber}</strong>
         </button>)}</div>}
-        <Schedule days={days} subject={subject} agenda={agenda} focusDay={d => setDate(single ? null : d)}/>
+        <Schedule days={days} agenda={agenda} focusDay={d => setDate(single ? null : d)}/>
     </div>;
 }

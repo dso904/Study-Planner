@@ -1,16 +1,25 @@
 # Day Planner backend and security report
 
-26 December 2026 · Backend review
+27 December 2026 · Backend review
 
 This report covers authentication, storage and synchronization. See the [setup guide](DEPLOYMENT.md) for installation instructions and the [UI report](UI_REPORT.md) for browser measurements.
 
 ## Security and storage
 
-- The server verifies the admin password with salted scrypt. It issues independent, random 12-hour sessions per sign-in. Only token hashes are stored in PostgreSQL. Production cookies are host-only, Secure, HttpOnly and SameSite Strict. Logout revokes that session, clears browser state and informs other tabs. Sessions are bound to the configured password verifier.
+- The server verifies the admin password with salted scrypt. PostgreSQL stores a random token’s hash, the credential identifier and a fixed 12-hour expiry. Production session cookies are host-only, Secure, HttpOnly and SameSite Strict. The server also requires a signed tab key bound to that cookie and password verifier.
 - PostgreSQL coordinates login throttling across workers. Each worker also limits simultaneous memory-intensive password checks. API requests check origin and fetch metadata, validate JSON and reject unexpected data. Limits are 4 KiB for login and 64 KiB per record request. Errors hide database diagnostics. Responses disable caching.
 - The app connects through the Supabase transaction pooler with a restricted PostgreSQL role and verified TLS. The schema script creates a private schema, applies row level security to the seven runtime tables and revokes Data API role access. The application needs no anonymous key, service-role key or Supabase admin password.
 - Local settings belong in the ignored `.env.local`. Only the blank `.env.example` template belongs in Git. Git and Vercel exclusions also cover private keys and common backup formats.
 - Treat credentials disclosed in source control, logs or screenshots as compromised. Revoke or rotate exposed credentials at their issuer. [GitHub’s guidance on sensitive data](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository) explains why deleting a file alone cannot protect a leaked secret.
+
+## Session lifecycle
+
+1. **Sign in.** The server replaces the browser’s previous session. The login form and workspace share the current route, so signing in adds no history entry. A new sign-in locks other planner tabs in that browser.
+2. **Refresh.** The tab keeps its key in memory. On page exit it can pass the key through session storage to a reload started within ten seconds. The next document consumes the value once and validates it with the server before showing data. Normal visits and new tabs discard it. If storage is unavailable, refresh requires sign-in.
+3. **Stay active.** The server checks the signed 15-minute deadline and database expiry on every protected request. Keyboard, pointer and scrolling activity can request renewal. Focus and periodic sync alone cannot renew access. The planner warns one minute before expiry. A timed-out session cannot renew.
+4. **Leave.** Logout locks the workspace, drains pending saves and requests server revocation. Timeout clears the workspace even offline. A cached document hides its contents before suspension and reloads on return. Closing the tab drops normal access, though the database row can remain until expiry or replacement. Use Log out on shared devices.
+
+These controls follow the [OWASP session management guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html). Browsers can [restore session cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Set-Cookie) and [restore session storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/sessionStorage). Both credentials together are sensitive. A compromised browser can still act as the user.
 
 ## Data integrity and device consistency
 
@@ -26,7 +35,7 @@ This report covers authentication, storage and synchronization. See the [setup g
 
 | Check | Result |
 |---|---|
-| `npm test` | **35 passed**. Includes database migration, session expiry and revocation, role permissions, shared throttling, record validation, conflict handling, pagination, concurrent changes and calendar logic. |
+| `npm test` | Covers database migration, idle and absolute expiry, revocation, offline logout, refresh, role permissions, shared throttling, record validation, conflict handling, pagination, concurrent changes and calendar logic. |
 | Schema migration | Passed on a fresh database, repeated runs and seeded legacy tables, including a separate test built from the baseline SQL. Original data remained available. Tests verified the old policy was removed and previously invalid links were retained in the archive. |
 | Desktop and mobile | Chrome with two isolated sessions and a temporary PostgreSQL 17 server. The mobile viewport received desktop creation on polling, then edits and deletion on focus. Logging out on desktop denied further desktop access while mobile remained signed in. All five pages opened and all four collections passed create, edit and delete checks. |
 | Setup tools | Credential generation and the read-only configuration checker passed against the temporary restricted role. No real credentials were printed in the report. |

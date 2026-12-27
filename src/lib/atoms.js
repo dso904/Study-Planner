@@ -1,7 +1,6 @@
 'use client';
 
 import { atom, useAtom, useAtomValue, useSetAtom } from 'jotai';
-import { atomWithStorage } from 'jotai/utils';
 import { useMemo, useCallback } from 'react';
 import { plannerSync } from './api.js';
 import { dayjs } from './dates.js';
@@ -13,7 +12,6 @@ export const notesAtom = atom([]);
 export const booksAtom = atom([]);
 export const hydrationStatusAtom = atom('idle');
 hydrationStatusAtom.onMount = set => plannerSync.onStatus(set);
-export const sidebarCollapsedAtom = atomWithStorage('dp-sidebar-collapsed', false);
 export const notesPanelOpenAtom = atom(false);
 export const currentWeekStartAtom = atom(dayjs().startOf('isoWeek').format('YYYY-MM-DD'));
 

@@ -1,10 +1,10 @@
 # Day Planner UI and performance review
 
-26 December 2026 · Local production build
+27 December 2026 · Local production build
 
-[Weekly planner](docs/previews/planner.jpg) · [Phone](docs/previews/phone.jpg) · [Editor](docs/previews/editor.jpg) · [Dashboard](docs/previews/dashboard.jpg) · [Subjects](docs/previews/subjects.jpg) · [Library](docs/previews/library.jpg) · [Backlogs](docs/previews/backlogs.jpg) · [Sign-in](docs/previews/login.jpg)
+[Weekly planner](docs/previews/planner.jpg) · [Phone](docs/previews/phone.jpg) · [Editor](docs/previews/editor.jpg) · [Dashboard](docs/previews/dashboard.jpg) · [Subjects](docs/previews/subjects.jpg) · [Subjects on a phone](docs/previews/subjects-phone.jpg) · [Library](docs/previews/library.jpg) · [Backlogs](docs/previews/backlogs.jpg) · [Sign-in](docs/previews/login.jpg)
 
-The screenshots use fictional records. The measurements below describe the local production build on 26 December.
+The screenshots use fictional records. The performance measurements below describe the local production build on 26 December.
 
 ## Assessment
 
@@ -16,13 +16,23 @@ The new design keeps the midnight background, violet gradients and familiar subj
 
 | Area | Behavior |
 | --- | --- |
-| Calendar | One hour height controls the grid and task placement. Earlier hours remain reachable above 6 AM. Overlaps split into lanes. Overnight sessions continue on the next day. Scroll position survives edits and filtering. |
+| Navigation | The desktop sidebar starts collapsed at sign-in and on reload. Expanding it reveals the page names and study streak. Changing pages keeps the current sidebar position. |
+| Calendar | Week, Day and Agenda show all subjects. One hour height controls the grid and task placement. Earlier hours remain reachable above 6 AM. Overlaps split into lanes. Overnight sessions continue on the next day. Scroll position survives edits. |
 | Interaction | Create from a free hour or press **N**. Navigate focused cells with the arrow keys. Click a task to edit, check it off, or open priority and skip controls. Drag a desktop task onto a free hour to preview a move and confirm or cancel. |
-| Mobile | A weekday strip, single-day calendar, agenda, subject filter and bottom navigation replace the cramped week. The same records and forms are available on both layouts. |
+| Mobile | A weekday strip, single-day calendar, agenda and bottom navigation keep the schedule readable. New task spans the toolbar on narrow phones. |
 | Task editor | Native modal focus and Escape handling, subject-linked book and chapter choices, duration feedback and failed-save handling. The form keeps the draft on a failed write. A stale record requires reopening to review the current version. |
 | Dashboard | Daily and weekly charts respond to touch, hover and keyboard focus. The overview includes weekly completion, streak, subject and category breakdowns, chapters, upcoming tasks and backlogs. Completed hours use scheduled durations. |
-| Collections | Chapter status controls, search and subject filters for book covers, bulk rescheduling and completion for overdue tasks. Large backlogs start with 50 items and reveal more on request. Selection applies to displayed rows. |
-| Shared components | Consistent dialogs, quick notes, daily print sheet, login errors, connection status and recovery screen. The date updates across midnight and on tab visibility changes. |
+| Subjects | A chapter summary and five equal subject cards fill two rows on wide screens. The grid shifts to two columns or a single stack as space narrows. Long lists scroll inside desktop cards, keeping Add chapter in reach. |
+| Library and Backlogs | Search books and filter covers by subject. Reschedule or complete overdue tasks in bulk. Large backlogs start with 50 items and reveal more on request. Selection applies to displayed rows. |
+| Shared components | Consistent dialogs, quick notes, daily and weekly print previews, login errors, connection status and recovery screen. The date updates across midnight and on tab visibility changes. |
+
+## Schedule PDFs
+
+The [print dialog](docs/previews/print-preview.jpg) offers three illustrated themes. The [daily plan](docs/previews/daily-plan.pdf) puts time, task details and progress side by side. The [weekly table](docs/previews/weekly-plan.pdf) orders tasks by start time within each day. Both show scheduled duration, task count, high priorities and completions. A session crossing midnight counts once on its starting date. Overlapping sessions contribute their full scheduled durations.
+
+The designs draw on the time and notes sections in [Smartsheet’s printable daily planner](https://www.smartsheet.com/sites/default/files/2020-05/IC-Printable-Daily-Planner-8590_PDF.pdf) and the color-coded weekday columns in [Texas Tech’s weekly study planner](https://www.depts.ttu.edu/comc/students/success/files/Weekly-Study-Planner-Example.pdf). The landscape illustration is original SVG. The browser prints text and vector artwork directly. Subject names, icons and status labels remain readable without color.
+
+The preview reflows on phones. The final browser dialog controls paper size, margins and pagination. The print stylesheet requests [exact colors](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/print-color-adjust) and uses [page break rules](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/break-inside) to keep ordinary tasks together. Printer settings can override color and orientation. For a long week, hide task notes and linked materials to reduce the page count.
 
 ## Performance evidence
 
@@ -45,8 +55,11 @@ The performance decisions draw on [web.dev guidance on interaction latency](http
 
 ## Verification
 
-- The production build, full ESLint check and 35 Node tests passed after repository cleanup. The full npm audit returned zero known vulnerabilities at the time of the check. An isolated copy of the upload files passed `npm ci` and `npm run check` without any credentials.
-- Browser checks covered five pages at 320, 390, 780, 1080 and 1440 CSS pixels, with no horizontal overflow detected in the primary layouts. They exercised task creation after scrolling, editing, completion, priority, skipping, deletion, drag cancel and save, filters, keyboard navigation, notes, print layout, charts, chapter status, book search and backlog actions.
+- The 27 December production build, ESLint check and all 43 Node tests passed.
+- Chromium exported the five-task daily example and the compact 20-task weekly example to one page each on both A4 and Letter. The weekly sample with all details enabled took two pages. A 19-task day took three pages. A long note continued through page four, followed by an overnight task. Print dialog checks covered 320–1280 CSS pixels and verified date selection, theme changes, optional content, empty dates and closing the preview.
+- Chromium checks on 27 December used fictional records and local API fixtures. They covered sidebar defaults, page changes, reload, repeat sign-in, Week and Agenda task counts, task editing and Library filtering. Subjects checks covered widths from 320 to 1920 CSS pixels, empty subjects, long lists, a 300-character chapter name, progress updates and chapter creation, editing and deletion.
+- The 26 December build, full ESLint check and 35 Node tests passed after repository cleanup. The full npm audit returned zero known vulnerabilities at the time of the check. An isolated copy of the upload files passed `npm ci` and `npm run check` without any credentials.
+- Browser checks on 26 December covered five pages at 320, 390, 780, 1080 and 1440 CSS pixels, with no horizontal overflow detected in the primary layouts. They exercised task creation after scrolling, editing, completion, priority, skipping, deletion, drag cancel and save, keyboard navigation, notes, print layout, charts, chapter status, book search and backlog actions.
 - Two isolated browser sessions against a temporary PostgreSQL 17 database signed in through the real Next.js routes. The desktop session created a chapter, a book and a linked 11 PM to 1:15 AM task. The phone viewport read and edited the task. The desktop session completed it and showed 2h 15m. Notes and deletion also synchronized after focus refreshes. Quick notes refreshed with the panel open. A simultaneous edit from a second session kept the unsaved draft and showed a conflict. The temporary server was stopped.
 - Browser checks used Chrome on Windows. Native pickers, printing and touch behavior on Safari and Firefox remain unverified. The screenshots and fixture timing runs contain no private planner data.
 

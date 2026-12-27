@@ -1,14 +1,14 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
-import { useAtom, useAtomValue, useSetAtom } from 'jotai';
+import { usePathname } from 'next/navigation';
+import { useAtomValue, useSetAtom } from 'jotai';
 import { CalendarDays, LayoutDashboard, BookOpen, LibraryBig, ListTodo, LogOut, PanelLeft, Flame, Check } from 'lucide-react';
 import { isAuthenticatedAtom, destroySession } from '@/lib/auth';
-import { sidebarCollapsedAtom, SUBJECTS } from '@/lib/atoms';
-import { backlogAtom, dailyAtom, filterAtom, todayAtom } from '@/lib/view';
+import { backlogAtom, dailyAtom, todayAtom } from '@/lib/view';
 import { dayjs } from '@/lib/dates';
-import { Brand, SubjectIcon } from '../shared';
+import { Brand } from '../shared';
 
 const routes = [
     ['/', 'Planner', CalendarDays], ['/dashboard', 'Dashboard', LayoutDashboard],
@@ -43,37 +43,22 @@ function Streak() {
 }
 
 export default function Sidebar() {
-    const [collapsed, setCollapsed] = useAtom(sidebarCollapsedAtom);
+    const [collapsed, setCollapsed] = useState(true);
     const pathname = usePathname();
-    const router = useRouter();
     const backlogs = useAtomValue(backlogAtom);
-    const [filter, setFilter] = useAtom(filterAtom);
-    return <aside className="sidebar">
+    return <aside className={collapsed ? 'sidebar collapsed' : 'sidebar'}>
         <div className="brand-row">
             <Brand />
             <button className="icon-btn" title={collapsed ? 'Expand menu' : 'Collapse menu'}
-                onClick={() => setCollapsed(v => !v)}><PanelLeft size={17}/></button>
+                aria-expanded={!collapsed} onClick={() => setCollapsed(value => !value)}><PanelLeft size={19}/></button>
         </div>
         <nav aria-label="Workspace">
             {routes.map(([url, label, Icon]) => <Link key={url} href={url} title={label}
-                aria-current={pathname === url ? 'page' : undefined} aria-label={label}
-                onClick={() => { if (url === '/') setFilter(''); }}>
+                aria-current={pathname === url ? 'page' : undefined} aria-label={label}>
                 <Icon size={19}/><span>{label}</span>
                 {url === '/backlogs' && backlogs.length > 0 && <b>{backlogs.length}</b>}
             </Link>)}
         </nav>
-        <section className="side-subjects" aria-label="Filter planner by subject">
-            <h2>Subjects</h2>
-            {SUBJECTS.map(s => <button key={s.id} style={{ '--tint': s.color }} title={'Filter planner by ' + s.name}
-                aria-label={'Filter planner by ' + s.name} aria-pressed={pathname === '/' && filter === s.id}
-                onClick={() => {
-                    setFilter(pathname === '/' && filter === s.id ? '' : s.id);
-                    if (pathname !== '/') router.push('/');
-                }}>
-                <SubjectIcon id={s.id}/><span>{s.name}</span>
-                {pathname === '/' && filter === s.id && <Check size={15}/>}
-            </button>)}
-        </section>
         <Streak />
         <Logout />
     </aside>;

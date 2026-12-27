@@ -274,11 +274,15 @@ Use the values that passed the local online check. Add each **Name** and **Value
 5. Edit the test note on the phone and save. Confirm the laptop sees the edit. Delete only that note in the hosted tab and confirm it disappears from the other two.
 6. Stop the local server with **Ctrl+C**. Refresh the phone over mobile data. If your records are still there, you have confirmed the phone can reach the production app independently. Bookmark the stable domain.
 
-**What stays local** — The selected week, sidebar preference, filters and unsubmitted drafts can differ. Compare the same week, subject and time zone. A backgrounded phone can pause polling. If another device changes the record you are editing, copy the draft before closing and review the latest record before reapplying your changes.
+**What stays local** — The selected week, Library search, book filter and unsubmitted drafts can differ. The desktop sidebar starts collapsed on every load. Compare the same week and time zone. A backgrounded phone can pause polling. If another device changes the record you are editing, copy the draft before closing and review the latest record before reapplying your changes.
 
 ### Everyday use
 
-Save tasks, books, chapters and notes in the app. Supabase stores the changes. No GitHub action is required. On any device, open the production address and sign in. A session lasts up to 12 hours. Logging out on one device leaves independent sessions active.
+Save tasks, books, chapters and notes in the app. Supabase stores the changes. No GitHub action is required. On any device, open the production address and sign in. Sessions expire after 15 idle minutes or 12 hours total. Logging out on one device leaves independent sessions active.
+
+**Upgrading an existing installation** · This session update uses the existing schema. Deploy the updated client and server together on each host. Previous cookie-only sessions require a fresh sign-in. Keep HTTPS enabled and allow the `X-Planner-Session` request header and `PATCH /api/session` through any reverse proxy. Redact this header and cookies from logs.
+
+Check that refresh keeps the same tab open, a fresh tab asks for sign-in, and Back after logout leaves the planner locked. Signing in again in the same browser replaces the previous tab’s session.
 
 ## Troubleshooting
 
@@ -291,7 +295,7 @@ Save tasks, books, chapters and notes in the app. Supabase stores the changes. N
 | `FAIL triggers`, `limited` or `sync_state` | Stop and confirm the schema and role match this version. Avoid granting the app an owner role. |
 | Local works, Vercel fails | Check the project, source commit, Production scope and all secret names. Inspect Vercel Runtime Logs privately. |
 | Login rejected or rate limited | Use lowercase `admin` and the plain password paired with the configured verifier. Wait one minute after repeated failures. |
-| Tables appear empty or data differs | Stop edits. Compare owner counts from step 3, local online counts, project references and the production domain. Check filters, week and network before assuming data is missing. |
+| Tables appear empty or data differs | Stop edits. Compare owner counts from step 3, local online counts, project references and the production domain. Check the selected week and network connection. For books, clear the Library search and select All books. |
 
 ### Forgotten passwords
 

@@ -19,14 +19,16 @@ export default function Topbar() {
     const [print, setPrint] = useState(false);
     const showNotes = useSetAtom(notesPanelOpenAtom);
     const notes = useAtomValue(notesAtom).filter(n => !n.done).length;
-    return <header className="topbar">
-        <h1>{titles[path]}</h1>
-        <StatusBar />
-        <button className="icon-btn" title="Quick notes" aria-label="Quick notes" onClick={() => showNotes(true)}>
-            <StickyNote/>{notes > 0 && <b>{notes > 9 ? '9+' : notes}</b>}
-        </button>
-        <button className="icon-btn" title="Print daily schedule" aria-label="Print daily schedule" onClick={() => setPrint(true)}><Printer/></button>
-        <Logout/>
+    return <>
+        <header className="topbar">
+            <h1>{titles[path]}</h1>
+            <StatusBar />
+            <button className="icon-btn" title="Quick notes" aria-label="Quick notes" onClick={() => showNotes(true)}>
+                <StickyNote/>{notes > 0 && <b>{notes > 9 ? '9+' : notes}</b>}
+            </button>
+            <button className="icon-btn" title="Print or save schedule as PDF" aria-label="Print schedule" onClick={() => setPrint(true)}><Printer/></button>
+            <Logout/>
+        </header>
         {print && <PrintModal onClose={() => setPrint(false)}/>}
-    </header>;
+    </>;
 }

@@ -1,6 +1,7 @@
 @import "./shell.css";
 @import "./forms.css";
 @import "./collections.css";
+@import "./print.css";
 
 :root {
     color-scheme: dark;

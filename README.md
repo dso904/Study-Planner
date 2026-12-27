@@ -13,7 +13,7 @@
   <a href="DEPLOYMENT.md#troubleshooting">Troubleshooting</a>
 </p>
 
-[![A Monday-to-Sunday timetable with color-coded tasks, completion circles, subject filters and a study streak](docs/previews/planner.jpg)](docs/previews/planner.jpg)
+[![A Monday-to-Sunday timetable with color-coded tasks, completion circles and compact navigation](docs/previews/planner.jpg)](docs/previews/planner.jpg)
 
 <p align="center">
   <strong>🟡 Physics &nbsp; 🩷 Chemistry &nbsp; 🔴 Maths &nbsp; 🟢 Biology &nbsp; 🔵 English</strong><br>
@@ -60,12 +60,14 @@ Open [the local planner](http://127.0.0.1:3000) or the port shown by Next.js. Si
 
 ## Plan your first week
 
+On desktop, the sidebar starts collapsed. Use **Expand menu** at the top to see page names and your study streak. It stays open as you switch pages and resets when you reload or sign in again.
+
 ### 01 · Build a syllabus and bookshelf
 
 | [Subjects](docs/previews/subjects.jpg) | [Library](docs/previews/library.jpg) |
 | --- | --- |
 | [![Chapter tracker with subject progress](docs/previews/subjects.jpg)](docs/previews/subjects.jpg) | [![Library of subject-colored book covers](docs/previews/library.jpg)](docs/previews/library.jpg) |
-| Add a chapter, then set it to **Not started**, **In progress** or **Completed**. Each subject has its own progress bar. | Add a title, subject, author and publisher. Search by title, author or publisher, or filter by subject. Select a cover to edit it. |
+| The tracker summarizes all five subjects. Choose **Add chapter** on a subject card and set its status to **Not started**, **In progress** or **Completed**. Each card shows its own progress. | Add a title, subject, author and publisher. Search by title, author or publisher, or filter by subject. Select a cover to edit it. |
 
 Try adding **Wave optics** under Physics and a Physics book you already use. When you select Physics in the task editor, both references become available. Switching subjects clears incompatible selections. Deleting a linked book or chapter leaves the study task in place and clears that link.
 
@@ -85,7 +87,6 @@ Try adding **Wave optics** under Physics and a Physics book you already use. Whe
 | --- | --- |
 | Jump to a date | Select the date above the calendar. **Today** returns to the current date. |
 | Navigate by keyboard | Focus a time cell, move with the arrow keys and press <kbd>Enter</kbd>. <kbd>Esc</kbd> dismisses a dialog. |
-| Filter the schedule | Choose a subject in the sidebar or mobile selector. Clear it to see the full schedule. |
 | Skip, restore or reprioritize | Open the three-dot menu. For compact blocks, open the task editor. |
 | Plan a non-subject activity | Choose **Others**. A subject is optional for that category. |
 | Handle overlapping work | Events sharing a time range display side by side. Use Agenda for full titles. |
@@ -100,14 +101,18 @@ Try adding **Wave optics** under Physics and a Physics book you already use. Whe
     </td>
     <td valign="top">
       <h4>On your phone</h4>
-      <p>Use the weekday strip to switch dates, the subject picker to narrow the day and the bottom bar to move between pages. Switch to Agenda to scan the whole week.</p>
+      <p>Use the weekday strip to switch dates and the bottom bar to move between pages. Switch to Agenda to scan the whole week.</p>
       <h4>Quick notes</h4>
       <p>Open the note icon from any page to capture a question, tick off a reminder or edit its text. The badge counts unfinished notes. Task-specific notes stay with their session.</p>
-      <h4>Print a day</h4>
-      <p>Open the printer icon and choose a date. The print sheet lists sessions starting that day, planned time, priorities, linked chapters and notes. Use your browser’s PDF option to keep an offline copy.</p>
+      <h4>Print a day or a week</h4>
+      <p>Open the printer icon to <a href="docs/previews/print-preview.jpg">preview your schedule</a>. Pick a date and choose <b>Day</b> for a detailed portrait plan or <b>Week</b> for a Monday–Sunday landscape table. Overnight sessions appear on their starting date with a +1 day label.</p>
     </td>
   </tr>
 </table>
+
+Choose **Sunrise**, **Lagoon** or **Lavender**. The daily plan includes task notes, linked chapters and books, and ruled writing space by default. Week starts compact. You can change these options separately for each layout. Use **Print / Save PDF**, then choose your printer or **Save as PDF** in the browser. Check the final page breaks and turn off browser headers and footers for a clean copy.
+
+[Sample daily PDF](docs/previews/daily-plan.pdf) · [Sample weekly PDF](docs/previews/weekly-plan.pdf)
 
 ### 04 · Recover missed work
 
@@ -161,9 +166,13 @@ flowchart LR
 
 **Shared** · Saved tasks, chapter status, books and notes.
 
-**Device-specific** · Login session, selected date, filters, sidebar preference and unsaved drafts.
+**Local to the open page** · Selected date, Library search and book filter, sidebar position and unsaved drafts.
 
-A date and clock time keep their entered values. The device’s local date determines what counts as today. Check both devices’ dates and filters when comparing screens. This is an online app. Wait for a successful save before leaving a session.
+**Sign-in** · Refreshing the planner in the same tab keeps you signed in. Closing it or opening a new tab requires your password again. Signing in there replaces the previous login in that browser. Other browsers and devices stay independent.
+
+The planner warns you a minute before sign-out. After 15 minutes of inactivity or 12 hours total, sign in again. Save your changes before leaving. On a shared device, use **Log out** to revoke the session immediately.
+
+A date and clock time keep their entered values. The device’s local date determines what counts as today. Check both devices’ dates when comparing screens. This is an online app. Wait for a successful save before leaving a session.
 
 ## Setup questions
 
@@ -222,7 +231,7 @@ No. Save in the app. Supabase holds your planner records. GitHub holds the code 
 
 ### Access and privacy
 
-- [Session routes](src/app/api/session) verify the password on the server with a salted scrypt verifier. Each sign-in gets a separate session lasting up to 12 hours. Production cookies are Secure, HttpOnly and SameSite Strict.
+- [Session routes](src/app/api/session) verify the password on the server with a salted scrypt verifier. Every data request requires a valid database session, a session cookie and a matching short-lived tab key. Production cookies are Secure, HttpOnly and SameSite Strict.
 - The server checks request origin, throttles login attempts and validates record shapes. The restricted `day_planner_app` role accesses the private schema. The browser receives neither the PostgreSQL URL nor the password verifier.
 - The four user collections are `tasks`, `chapters`, `books` and `notes`. Three additional runtime tables manage sessions, login limits and sync revisions. An owner-only archive stores unresolved book and chapter references.
 - This is a shared workspace. Giving someone the login grants access to every subject and record. For a separate student with private data, use a separate installation.

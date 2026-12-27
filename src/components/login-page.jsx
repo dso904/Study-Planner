@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useSetAtom } from 'jotai';
 import { ArrowRight, Eye, EyeOff, LockKeyhole, UserRound } from 'lucide-react';
 import { isAuthenticatedAtom, verifyCredentials } from '@/lib/auth';
+import { idleSeconds } from '@/lib/session-policy';
 import { Brand } from './shared';
 
 export default function LoginPage() {
@@ -15,6 +16,7 @@ export default function LoginPage() {
         e.preventDefault();
         if (busy) return;
         const data = new FormData(e.currentTarget);
+        setShow(false);
         setBusy(true);
         setError('');
         try {
@@ -28,7 +30,7 @@ export default function LoginPage() {
         }
     }
     return <main className="login">
-        <form onSubmit={submit} className="login-form">
+        <form method="post" onSubmit={submit} className="login-form" aria-busy={busy}>
             <Brand/>
             <h1>Welcome back</h1>
             <p>Sign in to your study planner.</p>
@@ -42,6 +44,7 @@ export default function LoginPage() {
             </label>
             {error && <p role="alert">{error}</p>}
             <button className="btn primary login-submit" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'} <ArrowRight/></button>
+            <small><LockKeyhole aria-hidden="true" size={14}/>You’ll sign out after {idleSeconds / 60} minutes of inactivity or when you close this tab.</small>
         </form>
     </main>;
 }

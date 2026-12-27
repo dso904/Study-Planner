@@ -1,4 +1,5 @@
-import { createHash, createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { idleSeconds, sessionHeader } from './session-policy.js';
 import { json, readJson, sameOrigin } from './http.mjs';
 import { checkPassword, validVerifier } from './password.mjs';
 import { database } from './supabase-server.js';
@@ -7,12 +8,33 @@ const ttl = 12 * 60 * 60;
 const production = () => process.env.NODE_ENV === 'production';
 const cookieName = () => production() ? '__Host-planner' : 'planner-dev';
 const digest = value => createHash('sha256').update(value).digest('hex');
+// Keep these sessions separate from older cookie-only servers sharing the DB.
+const credentialId = verifier => digest('planner-session-v2:' + verifier);
 const unavailable = () => json({ error: 'Authentication unavailable' }, 503);
 const unauthorized = () => json({ error: 'Please log in again' }, 401);
 const forbidden = () => json({ error: 'Forbidden' }, 403);
 
 function sessionCookie(token = '') {
-    return `${cookieName()}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${token ? ttl : 0}${production() ? '; Secure' : ''}`;
+    return `${cookieName()}=${token}; Path=/; HttpOnly; SameSite=Strict${token ? '' : '; Max-Age=0'}${production() ? '; Secure' : ''}`;
+}
+
+// The DB controls revocation and absolute expiry. A separate, signed idle
+// deadline binds the tab to that cookie without storing another DB secret.
+function signature(verifier, hash, until) {
+    return createHmac('sha256', verifier).update(`planner-tab-v1:${hash}:${until}`).digest('hex');
+}
+
+function issueProof(verifier, hash, remaining) {
+    const until = Date.now() + Math.floor(remaining * 1000);
+    return `${until}.${signature(verifier, hash, until)}`;
+}
+
+function proofDeadline(request, verifier, hash) {
+    if (!validVerifier(verifier)) return 0;
+    const match = /^(\d{13})\.([a-f0-9]{64})$/.exec(request.headers.get(sessionHeader));
+    if (!match) return 0;
+    const expected = signature(verifier, hash, match[1]);
+    return timingSafeEqual(Buffer.from(expected), Buffer.from(match[2])) ? Number(match[1]) : 0;
 }
 
 function tokenHash(request) {
@@ -61,8 +83,9 @@ export async function login(request, connect = database) {
                 delete from day_planner.login_limits where started_at < now() - interval '1 hour' or bucket = $3
             )
             insert into day_planner.sessions (token_hash, credential_id, expires_at)
-            values ($1, $2, now() + $5 * interval '1 second')`, [digest(token), digest(verifier), bucket, tokenHash(request), ttl]);
-        return json({ ok: true, remaining: ttl }, 200, { 'Set-Cookie': sessionCookie(token) });
+            values ($1, $2, now() + $5 * interval '1 second')`, [digest(token), credentialId(verifier), bucket, tokenHash(request), ttl]);
+        return json({ ok: true, remaining: idleSeconds, proof: issueProof(verifier, digest(token), idleSeconds) },
+            200, { 'Set-Cookie': sessionCookie(token) });
     } catch {
         return unavailable();
     } finally {
@@ -76,21 +99,37 @@ export async function verifyApiAuth(request, connect = database) {
     if (!hash) return { error: unauthorized() };
     const verifier = process.env.PLANNER_PASSWORD_HASH;
     if (!validVerifier(verifier)) return { error: unavailable() };
+    const until = proofDeadline(request, verifier, hash);
+    if (until <= Date.now()) return { error: unauthorized() };
     try {
         const { rows } = await connect().query(`
-            select revision::text as version, extract(epoch from expires_at - now())::integer as remaining
+            select revision::text as version, extract(epoch from expires_at - now())::float8 as remaining
             from day_planner.sessions cross join day_planner.state
             where token_hash = $1 and credential_id = $2 and expires_at > now() and singleton`,
-        [hash, digest(verifier)]);
-        return rows[0] ?? { error: unauthorized() };
+        [hash, credentialId(verifier)]);
+        const idle = (until - Date.now()) / 1000;
+        if (!rows[0] || idle <= 0) return { error: unauthorized() };
+        const { version, remaining } = rows[0];
+        return { version, remaining: Math.min(remaining, idle), absoluteRemaining: remaining };
     } catch {
         return { error: unavailable() };
     }
 }
 
+// Only explicit activity renews the tab. Polling and syncing are read-only.
+export async function renewSession(request, connect = database) {
+    const auth = await verifyApiAuth(request, connect);
+    if (auth.error) return auth.error;
+    const remaining = Math.min(auth.absoluteRemaining, idleSeconds);
+    const proof = issueProof(process.env.PLANNER_PASSWORD_HASH, tokenHash(request), remaining);
+    return json({ ok: true, version: auth.version, remaining, proof, renewable: remaining < auth.absoluteRemaining });
+}
+
 export async function logout(request, connect = database) {
     if (!sameOrigin(request)) return forbidden();
     const hash = tokenHash(request);
+    // An old tab must never revoke a newer login in another tab.
+    if (hash && !proofDeadline(request, process.env.PLANNER_PASSWORD_HASH, hash)) return unauthorized();
     const headers = { 'Set-Cookie': sessionCookie() };
     try {
         if (hash) await connect().query('delete from day_planner.sessions where token_hash = $1', [hash]);
