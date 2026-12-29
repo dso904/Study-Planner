@@ -1,8 +1,8 @@
 'use client';
 
-import { atom } from 'jotai';
+import { atom, createStore } from 'jotai';
 import { dayjs } from './dates.js';
-import { tasksAtom } from './atoms.js';
+import { tasksAtom, collections, currentWeekStartAtom, hydrationStatusAtom, notesPanelOpenAtom, syncAtom } from './atoms.js';
 import { isBacklog } from './planner.mjs';
 import { duration } from './schedule.mjs';
 
@@ -20,6 +20,22 @@ todayAtom.onMount = set => {
 
 export const editorAtom = atom(null);
 export const plannerDayAtom = atom(null);
+
+export function createWorkspaceStore(sync) {
+    const store = createStore();
+    store.set(syncAtom, sync);
+    store.set(currentWeekStartAtom, dayjs().startOf('isoWeek').format('YYYY-MM-DD'));
+    store.set(todayAtom, dayjs().format('YYYY-MM-DD'));
+    return store;
+}
+
+export const clearWorkspaceAtom = atom(null, (_get, set) => {
+    for (const target of Object.values(collections)) set(target, []);
+    set(notesPanelOpenAtom, false);
+    set(editorAtom, null);
+    set(plannerDayAtom, null);
+    set(hydrationStatusAtom, 'idle');
+});
 export const backlogAtom = atom(get => {
     const today = get(todayAtom);
     return get(tasksAtom).filter(t => isBacklog(t, today)).sort((a, b) => b.date.localeCompare(a.date));

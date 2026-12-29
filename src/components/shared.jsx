@@ -1,13 +1,22 @@
 'use client';
 
 import { useId, useLayoutEffect, useRef, useState } from 'react';
-import { Atom, FlaskConical, Calculator, Dna, BookOpen, Shapes, X, Trash2 } from 'lucide-react';
-import { SUBJECTS } from '@/lib/subjects.mjs';
+import { Atom, FlaskConical, Calculator, Dna, BookOpen, Shapes, X, Trash2, Globe, Landmark,
+    Languages, Music, Palette, Code, Brain, Microscope, GraduationCap, Pencil, Compass,
+    Briefcase, Heart, Star, Folder } from 'lucide-react';
+import { useSubjects } from '@/lib/atoms';
 
-const icons = { physics: Atom, chemistry: FlaskConical, maths: Calculator, biology: Dna, english: BookOpen };
-export const subjects = Object.fromEntries(SUBJECTS.map(s => [s.id, s]));
-export function SubjectIcon({ id, size = 17 }) {
-    const Icon = icons[id] || Shapes;
+const icons = {
+    atom: Atom, 'flask-conical': FlaskConical, calculator: Calculator, dna: Dna, 'book-open': BookOpen,
+    globe: Globe, landmark: Landmark, languages: Languages, music: Music, palette: Palette, code: Code,
+    brain: Brain, microscope: Microscope, 'graduation-cap': GraduationCap, pencil: Pencil,
+    compass: Compass, briefcase: Briefcase, heart: Heart, star: Star, folder: Folder,
+};
+
+export function SubjectIcon({ id, icon, size = 17 }) {
+    const { byId } = useSubjects();
+    const key = icon ?? byId[id]?.icon;
+    const Icon = Object.hasOwn(icons, key) ? icons[key] : Shapes;
     return <Icon size={size} aria-hidden="true" />;
 }
 

@@ -11,10 +11,12 @@ function replace(rows, id, record, index) {
 }
 
 // One in-flight write per row. A newer local edit replaces only the queued snapshot.
-export function createSync({ read, send, report }) {
+export function createSync({ read, send, report, cancel }) {
     const pending = new Map();
     let loading, targets, version;
     const listeners = new Set();
+    let closed = false;
+    let moving;
 
     async function drain(entry) {
         let saved = true;
@@ -29,12 +31,12 @@ export function createSync({ read, send, report }) {
                 entry.committed = result.data;
                 if (result.conflict) {
                     saved = false;
-                    report(table, result.conflict);
+                    if (!closed) report(table, result.conflict);
                     break;
                 }
             } catch (error) {
                 saved = false;
-                report(table, error.message);
+                if (!closed) report(table, error.message);
                 break;
             }
             if (pending.get(entry.key) !== entry) return;
@@ -47,6 +49,7 @@ export function createSync({ read, send, report }) {
     }
 
     function change(table, set, id, action, value) {
+        if (closed) return false;
         let before;
         let after;
         let index;
@@ -113,23 +116,26 @@ export function createSync({ read, send, report }) {
         throw new Error('Planner changed during reload');
     }
 
-    function load(setters) {
+    function load(setters, publish) {
+        if (closed) return Promise.resolve();
         // Share Strict Mode / reconnect reads. Protect writes even if they finish before GET.
         if (loading) return loading.promise;
-        targets = setters;
+        targets = { setters, publish };
         const changed = new Set(pending.keys());
         const job = { changed };
         loading = job;
         job.promise = snapshot(Object.keys(setters), job).then(result => {
             if (loading !== job) return;
-            for (const [table, rows] of result.results) {
+            const changes = result.results.map(([table, rows]) => {
                 const dirty = row => changed.has(table + '/' + row.id);
-                setters[table](current => {
+                return [table, current => {
                     const kept = current.filter(dirty);
                     const fresh = rows.filter(row => !dirty(row));
                     return table === 'notes' ? [...kept, ...fresh] : [...fresh, ...kept];
-                });
-            }
+                }];
+            });
+            if (publish) publish(changes);
+            else for (const [table, apply] of changes) setters[table](apply);
             version = changed.size ? undefined : result.revision;
             for (const notify of listeners) notify('done');
         }).catch(() => {
@@ -145,16 +151,42 @@ export function createSync({ read, send, report }) {
     }
 
     function flush() {
-        return Promise.all([...pending.values()].map(entry => entry.promise));
+        const jobs = [...pending.values()].map(entry => entry.promise);
+        if (moving) jobs.push(moving);
+        return Promise.all(jobs);
+    }
+
+    function reorder(item, neighbor, direction) {
+        if (closed || moving || !item?.updated_at || !neighbor?.updated_at) return false;
+        const position = ({ id, updated_at }) => ({ id, updated_at });
+        moving = (async () => {
+            const result = await send('subjects/order', 'POST', {
+                item: position(item), neighbor: position(neighbor), direction,
+            });
+            if (result.conflict && !closed) report('subjects', result.conflict);
+            version = undefined;
+            await loading?.promise;
+            if (targets && !closed) await load(targets.setters, targets.publish);
+            return !result.conflict;
+        })().catch(error => {
+            if (!closed) report('subjects', error.message);
+            return false;
+        }).finally(() => { moving = null; });
+        return moving;
     }
 
     function reset() {
+        closed = true;
+        cancel?.();
+        listeners.clear();
         loading = null;
         targets = version = undefined;
         pending.clear();
     }
 
     function disconnect() {
+        closed = true;
+        listeners.clear();
         loading = null;
         targets = version = undefined;
         // Stop publishing into the cleared store while pending operations finish on logout.
@@ -163,13 +195,19 @@ export function createSync({ read, send, report }) {
     }
 
     function refresh(latest) {
-        if (targets && latest !== version) return load(targets);
+        if (targets && latest !== version) return load(targets.setters, targets.publish);
     }
 
     function onStatus(callback) {
         listeners.add(callback);
-        return () => listeners.delete(callback);
+        return () => {
+            listeners.delete(callback);
+            if (!listeners.size) {
+                loading = null;
+                targets = version = undefined;
+            }
+        };
     }
 
-    return { change, load, flush, reset, disconnect, refresh, onStatus };
+    return { change, reorder, load, flush, reset, disconnect, refresh, onStatus };
 }

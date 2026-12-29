@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## Multi-user upgrade
+
+Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) before working on the upgrade. Resume from its handoff log and update it at each pause. The user reserves all testing, review, debugging and cleanup for P9, followed by documentation in P10.

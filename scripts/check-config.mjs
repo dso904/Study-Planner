@@ -1,47 +1,60 @@
-import { validVerifier } from '../src/lib/password.mjs';
-import { database, connectionOptions } from '../src/lib/supabase-server.js';
+import { Client } from 'pg';
+import { connectionOptions } from '../src/lib/supabase-server.js';
+import { runtimeConfig, deploymentStatus } from '../src/lib/deployment.mjs';
 
-let failure = false;
 function check(label, passed) {
     console.log(passed ? 'PASS' : 'FAIL', label);
-    if (!passed) failure = true;
+    if (!passed) process.exitCode = 1;
 }
 
-check('Login verifier', validVerifier(process.env.PLANNER_PASSWORD_HASH));
-check('No public planner credentials', !Object.keys(process.env).some(name =>
-    name.startsWith('NEXT_PUBLIC_PLANNER_') || name.startsWith('NEXT_PUBLIC_SUPABASE_')));
-try {
-    connectionOptions(process.env.PLANNER_DATABASE_URL);
-    check('Restricted database URL', true);
-} catch {
-    check('Restricted database URL', false);
-}
-if (!failure && process.argv.includes('--online')) {
-    const db = database();
+async function inspect(options, config) {
+    const db = new Client(options);
     try {
+        await db.connect();
+        await db.query('begin read only');
+        const deployment = await deploymentStatus(db);
+        check('Maintenance switches agree', config.maintenance === deployment.maintenance);
+        check('Signup switches agree', config.signup === deployment.signup_enabled);
         const { rows: [result] } = await db.query(`
-            select current_user = 'day_planner_app' as app_role,
-                has_table_privilege('day_planner.sessions', 'DELETE') as sessions,
-                not has_schema_privilege(current_user, 'day_planner', 'CREATE') as limited,
-                (select count(*) from day_planner.state) = 1 as sync_state,
-                (select count(*) from pg_trigger t join pg_class c on t.tgrelid = c.oid
-                    where c.relnamespace = 'day_planner'::regnamespace
-                    and c.relname in ('tasks','notes','books','chapters') and t.tgenabled <> 'D'
-                    and t.tgname in ('planner_revision', 'set_updated_at_' || c.relname)) = 8 as triggers,
-                (select count(*) from day_planner.tasks) as tasks,
-                (select count(*) from day_planner.chapters) as chapters,
-                (select count(*) from day_planner.books) as books,
-                (select count(*) from day_planner.notes) as notes`);
-        for (const label of ['app_role','sessions','limited','sync_state','triggers']) check(label, result[label]);
-        for (const table of ['tasks','chapters','books','notes']) console.log(table, result[table]);
-    } catch (error) {
-        check('Database connection and migrated schema', false);
-        if (/^[A-Z_0-9]+$/.test(error.code)) console.error('Database error code', error.code);
+            select
+                (select not (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication or rolinherit)
+                    and not exists (select from pg_auth_members where member=r.oid)
+                    from pg_roles r where rolname=current_user) as restricted,
+                not has_schema_privilege(current_user, 'day_planner', 'CREATE') as no_ddl,
+                (select count(*) = 6 from pg_class c
+                    where c.relnamespace='day_planner'::regnamespace
+                    and c.relname in ('tasks','books','chapters','subjects','notes','state')
+                    and c.relrowsecurity and c.relforcerowsecurity
+                    and c.relowner <> current_user::regrole
+                    and exists (select from pg_policy p where p.polrelid=c.oid
+                        and p.polname='owned_rows' and not p.polpermissive
+                        and p.polqual is not null and p.polwithcheck is not null
+                        and current_user::regrole::oid = any(p.polroles))
+                    and not has_table_privilege(current_user,c.oid,'TRUNCATE')) as ownership,
+                not exists (select from unnest(array['users','sessions','recovery_codes','reset_grants',
+                    'login_limits','unresolved_links','deployment']) t
+                    where has_table_privilege(current_user,'day_planner.' || t,
+                        'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) as account_privacy,
+                not has_table_privilege(current_user,'day_planner.state','INSERT,UPDATE,DELETE') as revision_read_only,
+                (select count(*) = 13 from pg_trigger t join pg_class c on t.tgrelid=c.oid
+                    where c.relnamespace='day_planner'::regnamespace and t.tgenabled in ('O','A')
+                    and c.relname in ('tasks','books','chapters','subjects','notes')
+                    and t.tgname in ('planner_revision','set_updated_at','active_subject')) as triggers,
+                day_planner.request_user() is null as no_ambient_session`);
+        for (const [name, passed] of Object.entries(result)) check(name, passed);
+        await db.query('rollback');
     } finally {
         await db.end();
     }
 }
-if (failure) {
-    console.error('See DEPLOYMENT.md. Keep credentials out of logs and chat.');
-    process.exitCode = 1;
+
+try {
+    const config = runtimeConfig();
+    check('Private runtime settings', true);
+    const options = connectionOptions(process.env.PLANNER_DATABASE_URL);
+    check('Restricted database URL', true);
+    if (process.argv.includes('--online')) await inspect(options, config);
+} catch {
+    check('Runtime configuration or database inspection', false);
 }
+if (process.exitCode) console.error('Check configuration privately. Never publish credentials or driver errors.');

@@ -1,0 +1,21 @@
+.dp-settings { display: grid; gap: 16px; max-width: 800px; margin-inline: auto; }
+.dp-settings .panel { display: grid; gap: 14px; justify-items: start; }
+.dp-settings h2 { display: flex; gap: 10px; align-items: center; }
+.dp-settings h2 svg { color: var(--accent); width: 20px; }
+.dp-settings .section-head { margin: 0; width: 100%; }
+.dp-settings form { width: min(100%,450px); }
+.dp-settings p { overflow-wrap: anywhere; max-width: 64ch; }
+.dp-settings .line [role=status] { color: var(--green); }
+.dp-settings ul { display: grid; padding: 0; margin: 0; width: 100%; }
+.dp-settings li { border-top: 1px solid var(--line); display: flex; justify-content: space-between;
+    align-items: center; padding-block: 16px; gap: 10px; flex-wrap: wrap; }
+.dp-settings li p { font-size: 13px; margin-top: 4px; }
+.dp-settings .dp-danger-zone { border-color: #ff879c4a; }
+.dp-settings .dp-danger-zone h2 svg { color: var(--danger); }
+.dp-settings .btn.dp-delete { border-color: #ff879c55; color: #ffb0bd; background: #ff77921a; }
+.dp-settings .btn.dp-delete:hover { background: #ff77922b; }
+.dp-settings #recovery { scroll-margin-top: 12px; }
+.dp-settings #recovery:target { border-color: var(--accent); }
+.dp-settings form.dp-confirm-action { width: 100%; }
+.dp-confirm-action fieldset { padding: clamp(16px, 4vw, 24px); }
+.dp-confirm-action p { font-size: 14px; }

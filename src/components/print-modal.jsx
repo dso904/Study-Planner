@@ -7,12 +7,12 @@ import {
     BookOpen, CalendarDays, CalendarRange, Check, CheckCircle2, Clock3,
     Flag, ListChecks, NotebookPen, Printer,
 } from 'lucide-react';
-import { booksAtom, chaptersAtom, tasksAtom, currentWeekStartAtom } from '@/lib/atoms';
+import { booksAtom, chaptersAtom, tasksAtom, currentWeekStartAtom, useSubjects } from '@/lib/atoms';
 import { plannerDayAtom, todayAtom } from '@/lib/view';
 import { dayjs, getWeekRangeLabel, inWeek } from '@/lib/dates';
 import { clockLabel, duration, minutes, rangeLabel, spanLabel } from '@/lib/schedule.mjs';
 import { printPlan } from '@/lib/print-plan.mjs';
-import { Modal, subjects, SubjectIcon } from './shared';
+import { Modal, SubjectIcon } from './shared';
 import PrintLandscape from './print-landscape';
 
 const labels = { pending: 'Pending', in_progress: 'In progress', done: 'Completed', skipped: 'Skipped', missed: 'Missed' };
@@ -38,7 +38,7 @@ function PlanHeading({ plan, weekly }) {
 }
 
 function Session({ task, weekly, details }) {
-    const subject = subjects[task.subject_id];
+    const subject = useSubjects().byId[task.subject_id];
     const chapter = details.chapters?.get(task.chapter_id);
     const book = details.books?.get(task.book_id);
     const overnight = task.end_time < task.start_time;
@@ -54,7 +54,7 @@ function Session({ task, weekly, details }) {
         </div>
         <div className="session-detail">
             <div className="session-meta">
-                <b><SubjectIcon id={task.subject_id} size={14}/>{subject?.name || task.subject_name || 'Other'}</b>
+                <b><SubjectIcon id={task.subject_id} size={14}/>{subject?.name || 'Other'}</b>
                 {!weekly && task.category !== 'others' && <span>{task.category === 'test' ? 'Test / assignment' : task.category}</span>}
             </div>
             <h3>{task.title}</h3>

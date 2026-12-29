@@ -1,43 +1,53 @@
-﻿'use client';
+'use client';
 
-import { atom } from 'jotai';
+import { useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
-import { plannerSync } from './api.js';
+import { createPlannerSync } from './api.js';
 import { idleSeconds, sessionHeader } from './session-policy.js';
-import { getProof, prepareReload, setProof, takeReloadProof } from './tab-session.js';
-import { tasksAtom, notesAtom, booksAtom, chaptersAtom, notesPanelOpenAtom, hydrationStatusAtom } from './atoms.js';
+import { prepareReload, setProof, takeReloadProof } from './tab-session.js';
+import { clearWorkspaceAtom, createWorkspaceStore } from './view.js';
 
-const authenticated = atom(null);
+const paths = new Set(['/planner', '/dashboard', '/subjects', '/library', '/backlogs', '/settings']);
+export const workspacePath = path => paths.has(path) ? path : '/planner';
+
+const listeners = new Set();
 const warningId = 'session-warning';
+let snapshot = null; // null during initial verification, false when locked
+let active;
 let revision = 0;
 let logout = Promise.resolve();
 let channel;
-let expiresAt = 0;
-let activityAt = 0;
-let renewable = false;
-let warningTimer, expiryTimer;
 let initialized = false;
+let suspended = false;
 
-export const isAuthenticatedAtom = atom(
-    get => get(authenticated),
-    (_get, set, value) => {
-        set(authenticated, value);
-        if (!value) {
-            for (const target of [tasksAtom, notesAtom, booksAtom, chaptersAtom]) set(target, []);
-            set(notesPanelOpenAtom, false);
-            set(hydrationStatusAtom, 'idle');
-        }
-    },
-);
+function subscribe(listener) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
 
-async function sessionRequest(method, body) {
-    const headers = {};
-    if (body) headers['Content-Type'] = 'application/json';
-    else headers[sessionHeader] = getProof();
+export function useSession() {
+    return useSyncExternalStore(subscribe, () => snapshot, () => null);
+}
+
+export function isCurrentSession(id) {
+    return !!active && active.id === id && active.expires > Date.now() && !suspended;
+}
+
+export function updateSessionAccount(id, changes) {
+    if (!isCurrentSession(id)) return;
+    publish({ ...snapshot, account: { ...snapshot.account, ...changes } });
+}
+
+function publish(value) {
+    snapshot = value;
+    for (const notify of listeners) notify();
+}
+
+async function sessionRequest(method, proof, body) {
     const response = await fetch('/api/session', {
-        method, headers, cache: 'no-store', credentials: 'same-origin',
-        signal: AbortSignal.timeout(12000),
-        keepalive: method === 'DELETE',
+        method, cache: 'no-store', credentials: 'same-origin',
+        headers: body ? { 'Content-Type': 'application/json' } : { [sessionHeader]: proof },
+        signal: AbortSignal.timeout(12000), keepalive: method === 'DELETE',
         body: body && JSON.stringify(body),
     });
     if (response.status === 401) return false;
@@ -48,43 +58,115 @@ async function sessionRequest(method, body) {
     return result;
 }
 
-function clearTimers() {
-    clearTimeout(warningTimer);
-    clearTimeout(expiryTimer);
+function clearTimers(ticket) {
+    clearTimeout(ticket.warning);
+    clearTimeout(ticket.timeout);
     toast.dismiss(warningId);
 }
 
-function acceptSession(result, startedAt, interaction = 0) {
-    if (result.proof) setProof(result.proof);
+function release(ticket) {
+    ticket.proof = '';
+    ticket.sync.reset();
+}
+
+function lock(ticket, drain = false) {
+    if (ticket !== active) return;
+    ++revision;
+    active = null;
+    setProof('');
+    clearTimers(ticket);
+    toast.dismiss();
+    publish(false);
+    ticket.store.set(clearWorkspaceAtom);
+    if (!drain) release(ticket);
+}
+
+export function destroySession() {
+    const ticket = active;
+    if (!ticket) return;
+    lock(ticket, true);
+    channel?.postMessage('logout');
+    // Only the retired queue retains the old proof. Login waits for revocation.
+    logout = ticket.sync.disconnect().then(async results => {
+        if (results.includes(false)) toast.error('Some changes could not be saved before logout.');
+        await sessionRequest('DELETE', ticket.proof);
+    }).catch(() => {
+        toast.error('Signed out here. Could not confirm server logout. Clear site cookies on shared devices.');
+    }).finally(() => release(ticket));
+}
+
+export function sessionRevoked(sessionId) {
+    if (active && active.id === sessionId) {
+        lock(active);
+        channel?.postMessage('logout');
+    }
+}
+
+function expire(ticket) {
+    if (ticket !== active) return;
+    lock(ticket);
+    toast.info('Your session ended. Sign in again to continue.');
+}
+
+function timeout(ticket) {
+    if (ticket !== active) return;
+    logout = sessionRequest('DELETE', ticket.proof).catch(() => {});
+    expire(ticket);
+}
+
+function schedule(ticket, result, startedAt, interaction = 0) {
+    if (result.proof) {
+        ticket.proof = result.proof;
+        setProof(ticket.proof);
+    }
     const deadline = Math.min(startedAt + result.remaining * 1000,
         interaction ? interaction + idleSeconds * 1000 : Infinity);
-    // Passive checks can shorten a deadline, never move it forward.
-    if (!result.proof && expiresAt && deadline >= expiresAt - 1000) return;
-    clearTimers();
-    expiresAt = deadline;
-    renewable = result.renewable !== false;
-    const delay = Math.max(0, expiresAt - Date.now());
-    warningTimer = setTimeout(() => {
+    if (!result.proof && ticket.expires && deadline >= ticket.expires - 1000) return;
+    clearTimers(ticket);
+    ticket.expires = deadline;
+    ticket.renewable = result.renewable !== false;
+    const delay = Math.max(0, deadline - Date.now());
+    ticket.warning = setTimeout(() => {
+        if (active !== ticket) return;
         toast.warning('Your session will end soon. Save your work.', {
             id: warningId, duration: Infinity,
-            action: renewable ? {
-                label: 'Stay signed in', onClick: () => window.dispatchEvent(new Event('planner:continue')),
+            action: ticket.renewable ? {
+                label: 'Stay signed in', onClick: () => {
+                    if (ticket !== active) return;
+                    ticket.activity = Date.now();
+                    check(ticket);
+                },
             } : undefined,
         });
     }, Math.max(0, delay - 60000));
-    expiryTimer = setTimeout(() => window.dispatchEvent(new Event('planner:timeout')), delay);
+    ticket.timeout = setTimeout(() => timeout(ticket), delay);
 }
 
-export async function verifyCredentials(username, password) {
+async function establish(proof, started, signal) {
+    const now = Date.now();
+    const result = await sessionRequest('GET', proof);
+    if (started !== revision || suspended || signal?.aborted || !result?.account ||
+        !(now + result.remaining * 1000 > Date.now())) return false;
+    const ticket = { id: started, proof, activity: 0, expire: () => expire(ticket) };
+    ticket.sync = createPlannerSync(ticket);
+    ticket.store = createWorkspaceStore(ticket.sync);
+    active = ticket;
+    setProof(proof);
+    schedule(ticket, result, now);
+    publish({ id: ticket.id, store: ticket.store, account: result.account });
+    return true;
+}
+
+export async function verifyCredentials(username, password, signal) {
+    if (active) return false;
     const started = ++revision;
     await logout;
+    if (started !== revision || suspended || signal?.aborted) return false;
     try {
-        const now = Date.now();
-        const result = await sessionRequest('POST', { username, password });
-        if (!result || started !== revision) return false;
-        acceptSession(result, now);
+        const result = await sessionRequest('POST', '', { username, password });
+        if (!result?.proof || started !== revision || signal?.aborted) return false;
         channel?.postMessage('changed');
-        return true;
+        return await establish(result.proof, started, signal);
     } catch (error) {
         if (error instanceof TypeError || error.name === 'TimeoutError') {
             throw new Error('Unable to reach your planner. Check your connection.');
@@ -93,123 +175,81 @@ export async function verifyCredentials(username, password) {
     }
 }
 
-export function destroySession() {
-    revision++;
-    clearTimers();
-    expiresAt = 0;
-    activityAt = 0;
-    channel?.postMessage('logout');
-    // The shell locks immediately. Keep the proof only for draining existing
-    // writes and revocation, never for a reload or a subsequent sign-in.
-    logout = plannerSync.disconnect().then(async () => {
-        plannerSync.reset();
-        await sessionRequest('DELETE');
-    }).catch(() => {
-        toast.error('Signed out here. Could not confirm server logout. Clear site cookies on shared devices.');
-    }).finally(() => setProof(''));
+async function check(ticket) {
+    if (!ticket || active !== ticket || suspended) return;
+    if (Date.now() >= ticket.expires) return timeout(ticket);
+    if (ticket.checking) return;
+    ticket.checking = true;
+    const now = Date.now();
+    const interaction = ticket.renewable && now - ticket.activity < 30000 ? ticket.activity : 0;
+    ticket.activity = 0;
+    try {
+        const result = await sessionRequest(interaction ? 'PATCH' : 'GET', ticket.proof);
+        if (ticket !== active || suspended) return;
+        if (!result?.account || result.account.username !== snapshot.account.username) return expire(ticket);
+        if (Date.now() >= ticket.expires) return timeout(ticket);
+        schedule(ticket, result, now, interaction);
+        if (result.account.displayName !== snapshot.account.displayName ||
+            result.account.needsCodes !== snapshot.account.needsCodes) {
+            publish({ ...snapshot, account: result.account });
+        }
+        ticket.sync.refresh(result.version)?.catch(() => {});
+    } catch {
+        if (active !== ticket) return;
+        if (Date.now() >= ticket.expires) timeout(ticket);
+        else ticket.activity = Math.max(ticket.activity, interaction);
+    } finally {
+        ticket.checking = false;
+    }
 }
 
-isAuthenticatedAtom.onMount = set => {
-    let active = true;
-    let checking = false;
-    let suspended = false;
-    if (!initialized) {
-        initialized = true;
-        setProof(takeReloadProof());
-    }
-    const expire = () => {
-        if (expiresAt) toast.info('Your session ended. Sign in again to continue.');
-        revision++;
-        clearTimers();
-        expiresAt = 0;
-        activityAt = 0;
-        setProof('');
-        plannerSync.reset();
-        set(false);
-    };
-    const timeout = () => {
-        if (!expiresAt) return;
-        // Capture the proof before clearing memory. The server also enforces
-        // its deadline independently when this request cannot be delivered.
-        logout = sessionRequest('DELETE').catch(() => {});
-        expire();
-    };
-    const check = async () => {
-        if (!getProof() || suspended) return;
-        if (expiresAt && Date.now() >= expiresAt) return timeout();
-        if (checking) return;
-        checking = true;
-        const started = revision;
-        const now = Date.now();
-        const interaction = renewable && now - activityAt < 30000 ? activityAt : 0;
-        activityAt = 0;
-        try {
-            const result = await sessionRequest(interaction ? 'PATCH' : 'GET');
-            if (!active || suspended || started !== revision) return;
-            if (!result) return expire();
-            acceptSession(result, now, interaction);
-            set(true);
-            plannerSync.refresh(result.version)?.catch(() => {});
-        } catch {
-            if (!active || started !== revision) return;
-            if (!expiresAt) expire();
-            else if (Date.now() >= expiresAt) timeout();
-            else activityAt = Math.max(activityAt, interaction);
-        } finally {
-            checking = false;
-        }
-    };
+export function monitorSession() {
     const recheck = () => {
-        if (expiresAt && !document.hidden) check();
+        if (!document.hidden) check(active);
     };
-    // Coalesce real interaction into the next sync. Neither focus nor the
-    // sync interval by itself may keep an unattended planner unlocked.
     const interact = event => {
-        if (!expiresAt || suspended || document.hidden || !event.isTrusted) return;
-        if (Date.now() >= expiresAt) return timeout();
-        if (!renewable) return;
-        activityAt = Date.now();
-        if (expiresAt - Date.now() < 60000) check();
-    };
-    const resume = () => {
-        if (!expiresAt) return;
-        activityAt = Date.now();
-        recheck();
+        if (!active || suspended || document.hidden || !event.isTrusted) return;
+        if (Date.now() >= active.expires) return timeout(active);
+        if (!active.renewable) return;
+        active.activity = Date.now();
+        if (active.expires - Date.now() < 60000) check(active);
     };
     const hide = event => {
         suspended = true;
-        // Only the incoming document can reliably identify a browser reload.
-        if (expiresAt > Date.now() && !event.persisted) prepareReload();
-        // Hide even the snapshot kept by the browser's back/forward cache.
+        if (active?.expires > Date.now() && !event.persisted) prepareReload();
         document.body.hidden = true;
     };
     const show = event => {
-        if (!event.persisted) return;
-        // Rebuild from the locked shell. Never paint a frozen planner or a
-        // stale login form, even if logout happened while this page was away.
-        if (expiresAt && Date.now() < expiresAt) prepareReload();
-        window.location.reload();
+        if (event.persisted) window.location.reload();
     };
     if (typeof BroadcastChannel !== 'undefined') {
         channel = new BroadcastChannel('planner-session');
-        channel.onmessage = () => { if (expiresAt) expire(); };
+        channel.onmessage = () => {
+            if (active) expire(active);
+            else if (snapshot === null) { ++revision; publish(false); }
+        };
     }
-    const listeners = {
-        'planner:expired': expire, 'planner:continue': resume, 'planner:timeout': timeout,
+    const events = {
         focus: recheck, popstate: recheck, online: recheck, pagehide: hide, pageshow: show,
         pointerdown: interact, keydown: interact, wheel: interact, touchmove: interact,
     };
-    for (const [name, handler] of Object.entries(listeners)) window.addEventListener(name, handler);
+    for (const [name, handler] of Object.entries(events)) window.addEventListener(name, handler);
     document.addEventListener('visibilitychange', recheck);
     const timer = setInterval(recheck, 15000);
-    if (getProof()) check();
-    else set(false);
+    if (!initialized) {
+        initialized = true;
+        const proof = takeReloadProof();
+        const started = ++revision;
+        if (!proof) publish(false);
+        else establish(proof, started).catch(() => false).then(ok => {
+            if (!ok && started === revision) publish(false);
+        });
+    }
     return () => {
-        active = false;
         channel?.close();
         channel = undefined;
         clearInterval(timer);
-        for (const [name, handler] of Object.entries(listeners)) window.removeEventListener(name, handler);
+        for (const [name, handler] of Object.entries(events)) window.removeEventListener(name, handler);
         document.removeEventListener('visibilitychange', recheck);
     };
-};
+}

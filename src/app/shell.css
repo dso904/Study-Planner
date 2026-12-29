@@ -83,6 +83,8 @@
     .sidebar nav a[aria-current] { box-shadow: none; background: none; color: var(--accent); }
     .workspace { min-height: 0; }
     .topbar { min-height: 64px; gap: 0; }
+    .topbar h1 { min-width: 0; font-size: clamp(16px, 5vw, 21px); }
+    .topbar .icon-btn { width: 34px; }
     .topbar > .logout { display: flex; padding: 0; width: 34px; justify-content: center; margin: 0; }
     .logout span, .today-stats { display: none; }
     .planner-page { padding-bottom: 10px; }

@@ -1,0 +1,20 @@
+.dp-fields > fieldset, .dp-field { display: grid; gap: 16px; min-width: 0; }
+.dp-field { gap: 7px; font-weight: 550; color: #e2e0f1; font-size: 13px; }
+.dp-field small { font-size: 12px; line-height: 1.5; font-weight: 420; color: #b0adc8; }
+.dp-field input {
+    width: 100%; min-width: 0; min-height: 46px; background: #ffffff06; border-radius: 11px;
+    border: 1px solid #d7d3ff33; padding: 0 14px; color: #fff; font: inherit; font-size: 15px; font-weight: 430;
+}
+.dp-field input:focus { outline: 2px solid #b399ff; outline-offset: 1px; background-color: #bfa6ff0a; }
+.dp-pass { position: relative; }
+.dp-pass input { padding-right: 46px; }
+.dp-pass button { position: absolute; right: 0; top: 0; width: 44px; height: 100%; display: grid; place-items: center; color: #c3bcdf; }
+.dp-form-error { padding: 11px 14px; border-radius: 10px; background: #ff769515; border: 1px solid #ff76952b; }
+.dp-code-warning { margin: 0 var(--gutter) 12px; border: 1px solid #b7a3ff40; background: #aa91ff0e;
+    display: flex; align-items: center; flex-wrap: wrap; font-size: 13px; border-radius: 12px; gap: 4px 12px; padding: 8px 14px; }
+.dp-code-warning a { color: #d7c8ff; font-weight: 600; text-decoration: underline; }
+.dp-code-warning button { margin-left: auto; padding: 6px; }
+@media (max-width: 680px) {
+    .dp-field input { font-size: 16px; }
+    .dp-code-warning { font-size: 12px; padding: 6px 12px; }
+}

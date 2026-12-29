@@ -3,13 +3,14 @@
 import { useMemo, useState } from 'react';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { CalendarDays, Check, CheckCheck, SkipForward } from 'lucide-react';
-import { useTaskActions, chaptersAtom } from '@/lib/atoms';
+import { useTaskActions, chaptersAtom, useSubjects } from '@/lib/atoms';
 import { backlogAtom, editorAtom, todayAtom } from '@/lib/view';
 import { dayjs } from '@/lib/dates';
 import { rangeLabel } from '@/lib/schedule.mjs';
-import { DeleteButton, subjects, SubjectIcon } from '@/components/shared';
+import { DeleteButton, SubjectIcon } from '@/components/shared';
 
 export default function BacklogsPage() {
+    const { byId } = useSubjects();
     const { updateTask, deleteTask } = useTaskActions();
     const tasks = useAtomValue(backlogAtom);
     const allChapters = useAtomValue(chaptersAtom);
@@ -52,12 +53,12 @@ export default function BacklogsPage() {
         <div className="backlog-list">
             {visible.map(task => {
                 const days = dayjs(today).diff(task.date, 'day');
-                return <div className="backlog-row" key={task.id} style={{ '--tint': subjects[task.subject_id]?.color }}>
+                return <div className="backlog-row" key={task.id} style={{ '--tint': byId[task.subject_id]?.tint }}>
                     <input type="checkbox" aria-label={'Select ' + task.title} checked={selected.has(task.id)} onChange={() => toggle(task.id)}/>
                     <i className="subject-icon"><SubjectIcon id={task.subject_id}/></i>
                     <button onClick={() => edit({ task })}>
                         <strong>{task.title}</strong>
-                        <span>{[dayjs(task.date).format('MMM D'), rangeLabel(task), task.subject_name, chapters.get(task.chapter_id), task.category].filter(Boolean).join(' · ')}</span>
+                        <span>{[dayjs(task.date).format('MMM D'), rangeLabel(task), byId[task.subject_id]?.name, chapters.get(task.chapter_id), task.category].filter(Boolean).join(' · ')}</span>
                     </button>
                     <small className={days > 7 ? 'late' : ''}>{days > 0 ? days + 'd overdue' : 'Backlog'}</small>
                     <button className="icon-btn" title="Mark complete" onClick={() => updateTask(task.id, { status: 'done' })}><Check/></button>

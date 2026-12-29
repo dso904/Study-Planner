@@ -50,6 +50,17 @@
     border: 1px solid var(--line); color: #cbcadd; flex-grow: 1; justify-content: center;
 }
 .subject-picker svg, .pills svg { color: var(--tint); }
+.subject-picker button { max-width: 100%; overflow-wrap: anywhere; }
+.subject-colors { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; }
+.subject-colors button { display: grid; place-items: center; border-radius: 50%; width: 32px; height: 32px; color: #141423; }
+.subject-colors button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--tint); }
+.subject-editor .fields input[type=color] { width: 55px; padding: 3px; cursor: pointer; }
+.subject-symbols { display: grid; grid-template-columns: repeat(auto-fit, minmax(40px, 1fr)); gap: 6px; }
+.subject-symbols button { width: 100%; border: 1px solid var(--line); }
+.subject-symbols [aria-pressed=true] { color: var(--tint); border-color: currentColor; background: color-mix(in srgb, var(--tint) 12%, transparent); }
+.subject-preview { color: var(--tint); overflow-wrap: anywhere; font-weight: 600; }
+.subject-retention { border-top: 1px solid var(--line); padding-top: 14px; display: grid; gap: 9px; font-size: 13px; }
+.subject-retention .line { justify-content: space-between; flex-wrap: wrap; }
 .subject-picker button:hover, .pills button:hover { color: white; background-color: #ffffff08; }
 .subject-picker [aria-pressed=true], .pills [aria-pressed=true] {
     color: var(--tint); border-color: color-mix(in srgb, var(--tint) 60%, transparent);

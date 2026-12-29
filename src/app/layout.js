@@ -1,6 +1,6 @@
 import './globals.css';
 import '@fontsource-variable/inter';
-import ClientLayout from '@/components/client-layout';
+import SessionRoot from '@/components/session-root';
 
 export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#10101b' };
 export const metadata = {
@@ -10,6 +10,6 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
     return <html lang="en">
-        <body><ClientLayout>{children}</ClientLayout></body>
+        <body><SessionRoot>{children}</SessionRoot></body>
     </html>;
 }

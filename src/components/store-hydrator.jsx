@@ -1,30 +1,26 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useSetAtom } from 'jotai';
-import { tasksAtom, chaptersAtom, notesAtom, booksAtom } from '@/lib/atoms';
-import { plannerSync } from '@/lib/api';
+import { useStore } from 'jotai';
+import { collections, hydrationStatusAtom, snapshotAtom, syncAtom } from '@/lib/atoms';
 
 export default function StoreHydrator() {
-    const setTasks = useSetAtom(tasksAtom);
-    const setChapters = useSetAtom(chaptersAtom);
-    const setNotes = useSetAtom(notesAtom);
-    const setBooks = useSetAtom(booksAtom);
-
+    const store = useStore();
     useEffect(() => {
-        const doLoad = () => {
-            // Hydration status comes from the active sync job, including background refreshes.
-            plannerSync.load({ tasks: setTasks, chapters: setChapters, notes: setNotes, books: setBooks })
-                .catch(() => {});
+        const sync = store.get(syncAtom);
+        const unsubscribe = sync.onStatus(status => {
+            if (status === 'error') store.set(hydrationStatusAtom, previous =>
+                previous === 'idle' || previous === 'failed' ? 'failed' : 'error');
+        });
+        const load = () => {
+            sync.load(collections, changes => store.set(snapshotAtom, changes)).catch(() => {});
         };
-
-        // Initial load
-        doLoad();
-
-        // Re-sync when coming back online after a connection drop
-        window.addEventListener('online', doLoad);
-        return () => window.removeEventListener('online', doLoad);
-    }, [setTasks, setChapters, setNotes, setBooks]);
-
+        load();
+        window.addEventListener('online', load);
+        return () => {
+            window.removeEventListener('online', load);
+            unsubscribe();
+        };
+    }, [store]);
     return null;
 }

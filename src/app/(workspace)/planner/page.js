@@ -1,18 +1,19 @@
 'use client';
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useAtom, useAtomValue, useSetAtom } from 'jotai';
 import {
     CalendarDays, Check, ChevronLeft, ChevronRight, Clock3, Ellipsis, Flag,
     List, Columns3, Plus, SkipForward, PencilLine, RotateCcw,
 } from 'lucide-react';
-import { chaptersAtom, booksAtom, useWeekNavigation, useTaskActions } from '@/lib/atoms';
+import { chaptersAtom, booksAtom, tasksAtom, useWeekNavigation, useTaskActions, useSubjects } from '@/lib/atoms';
 import { todayAtom, editorAtom, plannerDayAtom } from '@/lib/view';
 import { dayjs, getWeekDays, getWeekRangeLabel, getTimeSlots } from '@/lib/dates';
 import { rangeLabel, daySegments, duration, spanLabel } from '@/lib/schedule.mjs';
-import { subjects, SubjectIcon } from '@/components/shared';
+import { SubjectIcon } from '@/components/shared';
 import { useIsMobile } from '@/hooks/use-mobile';
-import './calendar.css';
+import '../../calendar.css';
 
 const hours = getTimeSlots();
 
@@ -54,10 +55,10 @@ function TaskMenu({ task, update, edit }) {
 function TaskBlock({ entry, chapter, book, update, edit, dragRef, agenda = false }) {
     const { task, start, end, lane, count } = entry;
     const completed = task.status === 'done';
-    const subject = subjects[task.subject_id];
+    const subject = useSubjects().byId[task.subject_id];
     const label = rangeLabel(task);
     const detail = [chapter, book].filter(Boolean).join(' · ');
-    const style = { '--tint': subject?.color || '#ad9aff' };
+    const style = { '--tint': subject?.tint || '#ad9aff' };
     if (!agenda) Object.assign(style, {
         '--start': start, '--duration': end - start, '--lane': lane, '--lanes': count,
     });
@@ -208,6 +209,9 @@ export default function WeeklyPlannerPage() {
     const today = useAtomValue(todayAtom);
     const [agenda, setAgenda] = useState(false);
     const [date, setDate] = useAtom(plannerDayAtom);
+    const { all, active } = useSubjects();
+    const tasks = useAtomValue(tasksAtom);
+    const [dismissed, setDismissed] = useState(false);
     const edit = useSetAtom(editorAtom);
     const mobile = useIsMobile();
     const calendar = useRef(null);
@@ -244,6 +248,18 @@ export default function WeeklyPlannerPage() {
     }, [selected, edit]);
 
     return <div className="schedule" ref={calendar}>
+        {!dismissed && !tasks.length && (!all.length || !!active.length) &&
+            <div className="subject-prompt">
+                {!all.length ? <>
+                    <Link href="/subjects">Create your first subject →</Link>
+                    <button onClick={() => { setDismissed(true); edit({ date: selected }); }}>Plan without a subject</button>
+                </> : <>
+                    <button className="first-session" onClick={() => edit({ date: selected, initialSubject: active[0].id })}>
+                        Schedule your first study session →
+                    </button>
+                    <button onClick={() => setDismissed(true)}>Dismiss</button>
+                </>}
+            </div>}
         <div className="toolbar">
             <div className="date-nav">
                 <button className="icon-btn" aria-label="Previous" onClick={() => navigate(-1)}><ChevronLeft/></button>

@@ -13,6 +13,7 @@
     "check": "npm run lint && npm test && npm run build",
     "test": "node --test",
     "auth:generate": "node scripts/generate-auth.mjs",
+    "db:migrate": "node scripts/migrate.mjs",
     "config:check": "node --env-file-if-exists=.env.local scripts/check-config.mjs"
   },
   "dependencies": {

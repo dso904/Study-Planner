@@ -3,23 +3,22 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useAtomValue, useSetAtom } from 'jotai';
+import { useAtomValue } from 'jotai';
 import { CalendarDays, LayoutDashboard, BookOpen, LibraryBig, ListTodo, LogOut, PanelLeft, Flame, Check } from 'lucide-react';
-import { isAuthenticatedAtom, destroySession } from '@/lib/auth';
+import { destroySession } from '@/lib/auth';
 import { backlogAtom, dailyAtom, todayAtom } from '@/lib/view';
 import { dayjs } from '@/lib/dates';
 import { Brand } from '../shared';
 
 const routes = [
-    ['/', 'Planner', CalendarDays], ['/dashboard', 'Dashboard', LayoutDashboard],
+    ['/planner', 'Planner', CalendarDays], ['/dashboard', 'Dashboard', LayoutDashboard],
     ['/subjects', 'Subjects', BookOpen], ['/library', 'Library', LibraryBig],
     ['/backlogs', 'Backlogs', ListTodo],
 ];
 
 export function Logout() {
-    const setAuth = useSetAtom(isAuthenticatedAtom);
     return <button className="logout" title="Log out" aria-label="Log out"
-        onClick={() => { destroySession(); setAuth(false); }}>
+        onClick={() => destroySession()}>
         <LogOut size={18}/><span>Log out</span>
     </button>;
 }

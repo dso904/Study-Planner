@@ -3,25 +3,27 @@
 import { useMemo, useState } from 'react';
 import { useAtom, useAtomValue } from 'jotai';
 import { CalendarPlus2, PencilLine, Check, Clock3 } from 'lucide-react';
-import { SUBJECTS, chaptersAtom, booksAtom, useTaskActions } from '@/lib/atoms';
+import { useSubjects, chaptersAtom, booksAtom, useTaskActions } from '@/lib/atoms';
 import { dayjs } from '@/lib/dates';
 import { hasChanged } from '@/lib/planner.mjs';
 import { duration, endTime, rangeLabel, spanLabel } from '@/lib/schedule.mjs';
 import { editorAtom } from '@/lib/view';
-import { Modal, DeleteButton, SubjectIcon, subjects } from '../shared';
+import { Modal, DeleteButton, SubjectIcon } from '../shared';
 
 const categories = {
     lecture: 'Lecture', theory: 'Theory', revision: 'Revision', practice: 'Practice',
     test: 'Test / assignment', school: 'School', tuition: 'Tuition', others: 'Others',
 };
 
-function TaskForm({ task, date, time = '09:00', moving, close }) {
+function TaskForm({ task, date, time = '09:00', moving, close, initialSubject = '' }) {
     const { tasks, addTask, updateTask, deleteTask } = useTaskActions();
+    const { all, active, byId } = useSubjects();
+    const choices = all.filter(s => !s.archived_at || s.id === task?.subject_id);
     const [form, setForm] = useState(() => moving ? {
         ...task, date, start_time: time, end_time: endTime(time, duration(task)),
     } : task ? { ...task } : {
-        id: crypto.randomUUID(), title: '', subject_id: '', chapter_id: '', book_id: '',
-        category: 'lecture', priority: 'medium', status: 'pending', date, start_time: time,
+        id: crypto.randomUUID(), title: '', subject_id: initialSubject, chapter_id: '', book_id: '',
+        category: active.length ? 'lecture' : 'others', priority: 'medium', status: 'pending', date, start_time: time,
         end_time: endTime(time, 60), notes: '',
         is_backlog: false, original_date: null,
     });
@@ -45,6 +47,10 @@ function TaskForm({ task, date, time = '09:00', moving, close }) {
         e?.preventDefault();
         if (busy) return;
         if (!remove) {
+            if (form.subject_id && (!byId[form.subject_id] ||
+                (byId[form.subject_id].archived_at && task?.subject_id !== form.subject_id))) {
+                return setError('This subject is no longer available. Choose another subject.');
+            }
             if (!form.title.trim()) return setError('Give the task a title.');
             if (!form.subject_id && form.category !== 'others') return setError('Choose a subject or use the Others category.');
             if (!length) return setError('Choose different start and end times.');
@@ -53,7 +59,9 @@ function TaskForm({ task, date, time = '09:00', moving, close }) {
             return setError('This task changed elsewhere. Reopen it to review the latest version.');
         }
         setBusy(true);
-        const record = { ...form, title: form.title.trim(), subject_name: subjects[form.subject_id]?.name || '' };
+        const record = { ...form, title: form.title.trim(), subject_id: form.subject_id || null,
+            chapter_id: chapters.some(c => c.id === form.chapter_id) ? form.chapter_id : null,
+            book_id: books.some(b => b.id === form.book_id) ? form.book_id : null };
         const saved = await (remove ? deleteTask(task.id) : task ? updateTask(task.id, record) : addTask(record));
         if (saved) close();
         else {
@@ -69,10 +77,11 @@ function TaskForm({ task, date, time = '09:00', moving, close }) {
                 {moving && <p>Previously {dayjs(task.date).format('ddd, MMM D')} · {rangeLabel(task)}</p>}
                 <input className="task-name" data-focus aria-label="Task title" placeholder="What will you study?" maxLength={300} {...field('title')}/>
                 <div className="field"><span>Subject</span>
-                    <div className="subject-picker">{SUBJECTS.map(s => <button type="button" key={s.id}
-                        style={{ '--tint': s.color }} aria-pressed={form.subject_id === s.id}
+                    {!active.length && <p>Use Others for a task without a subject, or add a subject on the Subjects page.</p>}
+                    <div className="subject-picker">{choices.map(s => <button type="button" key={s.id}
+                        style={{ '--tint': s.tint }} aria-pressed={form.subject_id === s.id}
                         onClick={() => choose(form.subject_id === s.id ? '' : s.id)}>
-                        <SubjectIcon id={s.id} size={16}/>{s.name}
+                        <SubjectIcon id={s.id} size={16}/>{s.name}{s.archived_at && ' (archived)'}
                     </button>)}</div>
                 </div>
                 <div className="form-row schedule-fields">

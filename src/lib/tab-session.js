@@ -9,6 +9,9 @@ export function getProof() {
 
 export function setProof(value) {
     proof = value;
+    if (!value) {
+        try { sessionStorage.removeItem(handoffKey); } catch { /* Storage can be disabled. */ }
+    }
 }
 
 // Keep the proof in memory. Only a direct reload can pick it up once from
