@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Client } from 'pg';
+import { verifyPrivileges } from './verify-privileges.mjs';
 import { validVerifier } from '../src/lib/password.mjs';
 import { SCHEMA_VERSION } from '../src/lib/deployment.mjs';
 import {
@@ -47,7 +48,8 @@ async function run(db, options) {
         if (command === '--update') {
             requireCondition(env.PLANNER_INSTALLATION_ID === info.installation_id, 'Wrong installation');
             if (info.schema_version === SCHEMA_VERSION) return;
-            requireCondition(info.maintenance && !info.signup_enabled && env.PLANNER_MAINTENANCE === '1',
+            requireCondition(info.maintenance && !info.signup_enabled && env.PLANNER_MAINTENANCE === '1' &&
+                env.PLANNER_SIGNUP_ENABLED === '0',
                 'Close writes before updating');
             backupSource(options, 'installed', env);
             await db.query(await files('migrations/004-auth'));
@@ -59,6 +61,10 @@ async function run(db, options) {
         if (controls.has(command)) {
             requireCondition(env.PLANNER_INSTALLATION_ID === info.installation_id, 'Wrong installation');
             requireCondition(command !== '--enable-signup' || !info.maintenance, 'Open owner access first');
+            if (command !== '--maintenance') {
+                requireCondition(Object.values(await verifyPrivileges(db)).every(Boolean),
+                    'Unexpected planner privileges. Keep maintenance enabled');
+            }
             await db.query('update day_planner.deployment set maintenance=$1, signup_enabled=$2 where singleton',
                 controls.get(command));
         } else if (command === '--status') {
@@ -77,7 +83,7 @@ async function run(db, options) {
     }
     const upgrade = source !== 'fresh';
     requireCondition(command === (upgrade ? '--upgrade' : '--fresh'), 'Command does not match the source');
-    requireCondition(env.PLANNER_MAINTENANCE === '1' && env.PLANNER_SIGNUP_ENABLED !== '1',
+    requireCondition(env.PLANNER_MAINTENANCE === '1' && env.PLANNER_SIGNUP_ENABLED === '0',
         'Close writes and signup before installation');
     if (upgrade) {
         requireCondition(validVerifier(env.PLANNER_PASSWORD_HASH), 'Missing original owner verifier');

@@ -1,8 +1,8 @@
 # Day Planner multi-user implementation plan
 
-**Last updated 2026-12-29 · Baseline `main` at `6bd411c` · Implementation in progress**
+**Last updated 2026-12-29 · Baseline `main` at `6bd411c` · P9 local verification complete**
 
-**Resume here.** P1–8 are written, unverified. Stop until the user requests the next pair. Begin P9 with the full change inventory and isolated test setup. No test, build, migration, configuration probe, production change or credential rotation has run. Complete P9 before P10. The owner requested a detailed personal migration and rollout procedure at the end.
+**Resume here.** P9 passed on the isolated test stack using the P1–8 implementation at `7754f96` plus working-tree fixes. Stop here per the user's phase-specific request. Next is P10 when requested, including the detailed owner migration and rollout procedure. Production setup and release remain separate. The existing example environment and deployment guides still describe the old installation.
 
 ## Working agreement and handoff
 
@@ -10,15 +10,15 @@ This file is the shared record for the upgrade. The existing product and deploym
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
-| P1 | Account and planner schema, ownership constraints, restricted roles and policies | Written, unverified |
-| P2 | Owner migration, fresh installation, rollback and configuration tooling | Written, unverified |
-| P3 | Registration, sessions, recovery codes and account operations | Written, unverified |
-| P4 | Authorized planner API, safe database transactions and per-user sync | Written, unverified |
-| P5 | Route separation, private state lifecycle and account switching | Written, unverified |
-| P6 | Editable subjects throughout the existing planner | Written, unverified |
-| P7 | Public website and interactive temporary planner | Written, unverified |
-| P8 | Login, registration, recovery, onboarding and account settings screens | Written, unverified |
-| P9 | Complete test suite, migration rehearsal, security review, debugging and cleanup | Pending |
+| P1 | Account and planner schema, ownership constraints, restricted roles and policies | Verified in P9 locally |
+| P2 | Owner migration, fresh installation, rollback and configuration tooling | Verified in P9 locally |
+| P3 | Registration, sessions, recovery codes and account operations | Verified in P9 locally |
+| P4 | Authorized planner API, safe database transactions and per-user sync | Verified in P9 locally |
+| P5 | Route separation, private state lifecycle and account switching | Verified in P9 locally |
+| P6 | Editable subjects throughout the existing planner | Verified in P9 locally |
+| P7 | Public website and interactive temporary planner | Verified in P9 locally |
+| P8 | Login, registration, recovery, onboarding and account settings screens | Verified in P9 locally |
+| P9 | Complete test suite, migration rehearsal, security review, debugging and cleanup | Passed locally |
 | P10 | Repository documentation, examples and release handoff | Pending |
 
 **Phase order is a user requirement.**
@@ -41,6 +41,7 @@ Work in pairs only (P1–2, P3–4, P5–6, P7–8, P9–10). Stop after each pa
 | 2026-12-29 | P6 | Updated all five planner pages, shared components, print and task editors, subject-editor, workspace CSS, subjects.mjs, records.mjs, atoms.js, database.mjs and sync.mjs. Added /api/db/subjects/order for atomic adjacent moves. P9 must cover gaps and ties in order, simultaneous moves, archival and referenced deletion, zero/many subjects, accessibility, print and mobile. No pending product decisions. Pause before P7–8. |
 | 2026-12-29 | P7 | Wrote src/app/(public)/{layout.js,page.js,public.css,home.css,opengraph-image.js}, src/components/{site-nav,planner-demo}.jsx. Demo uses local fictional sample sessions. P9 to cover navigation, temporary state disposal, keyboard and touch interactions, share image and responsive layout. Next is P8. |
 | 2026-12-29 | P8 | Wrote public account routes and styles, account-fields, save-codes, login-page, account-client and settings. Updated auth, recovery, session-root, client-layout, planner, subjects, task-modal and calendar styles. Paused after implementation. Next is the comprehensive P9 review, testing and correction phase, followed by P10. |
+| 2026-12-29 | P9 | Updated tests, frozen SQL fixtures, integration scripts, dependencies, Vercel exclusions, migration and privilege guards, account validation, library, shared UI, demo, root metadata and styles. Final clean run passed including concurrent moves with tied positions, revocation and maintenance locking. See P9 evidence below. P10 and the owner procedure are pending. |
 
 ### P7–8 implementation handoff
 
@@ -221,6 +222,27 @@ Use the same typography and visual language on all public forms. On wide screens
 | Whole-repository cleanup | Remove obsolete single-user paths, static subject assumptions, unused assets, dependencies, imports, duplicate helpers, stale routes and permissive configuration. Keep intentional migration compatibility and test fixtures. Trace every link, form, API, SQL grant, trigger, environment setting and deployment script to its consumer. |
 
 **Exit condition.** Record evidence for each row, all fixed defects and any residual risks. Require passing mandatory checks, a demonstrated restore, unchanged legacy login behavior, complete owner data reconciliation, and no unresolved security, isolation or data-loss defects. Keep release blocked if any mandatory condition is unmet.
+
+### P9 evidence and handoff
+
+**Scope.** The integration suite provisions a new PostgreSQL cluster for each scenario, uses only loopback addresses and generates disposable credentials. It never takes a target database URL. The legacy schemas under `tests/` are frozen from `de98489` and `6bd411c` with historical secret literals removed. The owner in the rehearsal used a synthetic verifier in the original format. No production record, verifier or credential was used.
+
+**Reproduction.** On Windows with Node 24.24.0, npm 11.21.3, PostgreSQL 17.7 server and client tools, PgBouncer 1.26.1 and OpenSSL on PATH, install locked dependencies and the Chromium, Firefox and WebKit binaries for Playwright 1.66.1. Use an isolated checkout with test-only configuration. Run `npm run check`, `npm audit`, then `npm run test:integration`. The last command requires the production build. It invokes the real migration CLI, the runtime configuration probe with `--online`, and Next.js through a loopback TLS proxy using an ephemeral certificate. The optional `--direct` diagnostic skips the pooler and part of the migration matrix and is insufficient for sign-off. The optional `--screens` captures fictional previews in the OS temporary directory.
+
+| Check | Evidence |
+| --- | --- |
+| Build, dependencies and boundaries | ESLint with zero warnings allowed, 52 Node tests with zero skipped, production build of 26 static outputs and dynamic API routes. No npm advisories reported. Reviewed route handlers, query construction, application logging, environment boundaries, public assets and built browser chunks. No planner credential settings or server SQL found in the client build. |
+| Migration and restore | Fresh install, intermediate v2 update, public and private upgrades, retries, maintenance, rotation, installation ID and signup gates. Both custom dumps were restored into separate empty databases and compared to source rows. Compared owner IDs, timestamps, subjects, links, invalid-link archive and verifier. Verified login with the original synthetic password. Tested empty collections, mixed schemas, competing migrations and rollback on unmapped data. |
+| Data ownership | Migrated owner and two registered accounts exercised all five collections through the production handlers. Checked identical IDs, foreign records and references, forged owners, stale conflicts, concurrent writes, scoped revisions, reorder, archive, restore, linked deletion and account removal. Tested permissions as runtime, anonymous, authenticated, service and legacy roles. |
+| Database and concurrency | PgBouncer in transaction mode with one server connection. Two clients confirmed the same backend PID. Checked identity reset on commit, rollback, violations and timeout, concurrent reads, maintenance and session locks, denied direct account access, failed TLS negotiation against a plaintext endpoint, hosted URL and certificate verification settings. Injected excess column and schema grants on disposable clusters and confirmed opening access failed. |
+| Accounts and HTTP | Reserved and duplicate names, Unicode passwords, shared rate limits, bounded concurrent scrypt work, cookie attributes, forged proofs, 15-minute idle and 12-hour expiry, password and status changes, lost batches, expired reset grants, simultaneous code consumption, code replacement, revocation and deletion. Invalid payloads, upload size, origin, cache, response redaction and redirect checks. |
+| Browser and sync | Chromium desktop and mobile registration through first task, onboarding, protected deep links, settings, replacement codes, password change and reset, reload, new tabs, account replacement, history, offline logout, idle warning, storage denial, reconnect and cross-device notes. Firefox and WebKit touch demo and migrated owner sign-in. Node coverage for interrupted writes, late responses, ordered queues and bounded snapshot retries. |
+| Planner and public pages | Checked empty and populated subjects, linked chapter and book creation, day/week/agenda, drag draft, keyboard creation, dashboard charts, bulk backlog action, daily and weekly PDFs. Compared planner and print previews with repository baselines. Verified temporary demo interaction and reset with zero API requests. Reviewed desktop and phone screenshots. |
+| Accessibility and performance | Axe WCAG A/AA rules on homepage, registration, login, subjects and settings. Exercised reduced motion, touch, keyboard, narrow widths from 320px and scaled mobile contexts. Indexed pagination and a 1,501-note history across 32 pages. The final local run measured 129 ms for pagination, 192 MiB peak process RSS during concurrent password attempts, and 24 homepage resource requests with 514,394 bytes transferred, 228 ms load time and about 0.006 measured layout shift. These figures depend on the test machine. |
+
+**Corrections.** Running the original suite exposed the retired single-user bootstrap and session contracts. Replaced those fixtures and updated sync tests for one store per login. Real PostgreSQL returned system catalog name arrays differently from PGlite, causing false mixed-schema errors. Casting catalog names to text fixed source and policy recognition. Added a shared privilege audit before opening access and to the runtime probe, and required the explicit closed signup setting on install and update. Tightened password change and display-name validation, retained disabled book subject fields, fixed demo breakpoint changes, scoped SVG IDs, set metadata base and removed obsolete login styles. Excluded integration tooling from Vercel uploads. Browser tests use local HTTPS to exercise production cookie handling consistently.
+
+**Limits and release boundary.** The checks establish behavior on the rehearsed stack and fixtures. They do not establish hosted Supabase pooler behavior, actual owner data reconciliation, Vercel environment correctness, physical-device accessibility or production capacity. No production migration, secret change or deployment was performed in P9. Keep public registration closed during rollout. P10 must cover private backup restoration, real owner reconciliation, hosted TLS and runtime checks, login and recovery setup, rollback and the separate decision to enable registration.
 
 ## P10 · Documentation and release handoff
 

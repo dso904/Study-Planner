@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { verifyPrivileges } from './verify-privileges.mjs';
 import { connectionOptions } from '../src/lib/supabase-server.js';
 import { runtimeConfig, deploymentStatus } from '../src/lib/deployment.mjs';
 
@@ -15,6 +16,7 @@ async function inspect(options, config) {
         const deployment = await deploymentStatus(db);
         check('Maintenance switches agree', config.maintenance === deployment.maintenance);
         check('Signup switches agree', config.signup === deployment.signup_enabled);
+        for (const [label, passed] of Object.entries(await verifyPrivileges(db))) check(label,passed);
         const { rows: [result] } = await db.query(`
             select
                 (select not (rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication or rolinherit)
@@ -54,7 +56,8 @@ try {
     const options = connectionOptions(process.env.PLANNER_DATABASE_URL);
     check('Restricted database URL', true);
     if (process.argv.includes('--online')) await inspect(options, config);
-} catch {
+} catch (error) {
+    if (/^[A-Z0-9_]{5,24}$/.test(error.code)) console.error('Inspection error code',error.code);
     check('Runtime configuration or database inspection', false);
 }
 if (process.exitCode) console.error('Check configuration privately. Never publish credentials or driver errors.');

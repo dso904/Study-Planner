@@ -59,7 +59,7 @@ export async function identify(db) {
             to_regclass('day_planner.deployment') is not null as installed,
             to_regrole('day_planner_v2') is not null as runtime,
             to_regrole('day_planner_app') is not null as legacy_role,
-            array(select relname from pg_class where relnamespace = to_regnamespace('public')
+            array(select relname::text from pg_class where relnamespace = to_regnamespace('public')
                 and relname = any($1::text[])) as public_tables`, [collections]);
     requireCondition(info.supported && info.owner && !info.staging, 'Unexpected owner, version or staging schema');
     const publicCount = info.public_tables.length;
@@ -80,7 +80,7 @@ export async function lockSource(db, source) {
     await db.query('lock table ' + targets + ' in share mode');
     const { rows } = await db.query(`
         select c.relname, c.relkind, c.relispartition, c.relrowsecurity, c.relowner = current_user::regrole as owned,
-            array(select polname from pg_policy where polrelid=c.oid) as policies,
+            array(select polname::text from pg_policy where polrelid=c.oid) as policies,
             (select jsonb_object_agg(a.attname, t.typname) from pg_attribute a
                 join pg_type t on t.oid = a.atttypid
                 where a.attrelid=c.oid and a.attnum > 0 and not a.attisdropped) as columns,

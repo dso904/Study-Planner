@@ -1,32 +1,37 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { before, after } from 'node:test';
-import { fixture } from './fixture.mjs';
+import { fixture, signIn, request as makeRequest } from './fixture.mjs';
 import { connectionOptions } from '../src/lib/supabase-server.js';
 import { handleDatabase } from '../src/lib/database.mjs';
 import { parseRecord } from '../src/lib/records.mjs';
 
+const subject = { id: crypto.randomUUID(), name: 'Series', icon: 'atom', color: '#abcdef', sort_order: 0, archived_at: null };
+const other = { ...subject, id: crypto.randomUUID(), name: 'Geometry', sort_order: 1 };
 const task = {
-    id: crypto.randomUUID(), subject_id: 'maths', title: 'Series', category: 'lecture',
+    id: crypto.randomUUID(), subject_id: subject.id, title: 'Series', category: 'lecture',
     date: '2028-02-29', status: 'pending', priority: 'medium',
     start_time: '23:30', end_time: '01:15', updated_at: '2026-12-01T10:15:01.123456+00:00',
 };
 
 function request(method, body, query = '', type = 'application/json') {
-    return new Request('https://planner.test/api/db/tasks' + query, {
-        method, headers: { 'Content-Type': type }, body,
-    });
+    return makeRequest(method, body, { ...headers, 'Content-Type': type }, 'db/tasks' + query);
 }
 
-test('schemas cover all four tables and accept overnight tasks and subject-free others', () => {
-    assert.equal(parseRecord('tasks', 'PATCH', task).subject_name, 'Maths');
+test('schemas cover all five tables and accept overnight tasks and subject-free others', () => {
+    assert.deepEqual(parseRecord('subjects', 'POST', subject), subject);
+    assert.equal(parseRecord('tasks', 'PATCH', task).subject_id, subject.id);
     assert.ok(parseRecord('tasks', 'POST', { ...task, subject_id: '', category: 'others' }));
     assert.ok(parseRecord('notes', 'POST', { id: task.id, text: 'Remember', done: false }));
-    assert.ok(parseRecord('books', 'POST', { id: task.id, title: 'Book', subject_id: 'physics' }));
-    assert.ok(parseRecord('chapters', 'POST', { id: task.id, name: 'One', subject_id: 'physics', status: 'completed' }));
+    assert.ok(parseRecord('books', 'POST', { id: task.id, title: 'Book', subject_id: subject.id }));
+    assert.ok(parseRecord('chapters', 'POST', { id: task.id, name: 'One', subject_id: subject.id, status: 'completed' }));
 });
 
 test('reject invalid data, unversioned edits, extra fields and invalid dates or times', () => {
+    for (const patch of [
+        { icon:'unknown' }, { color:'#123' }, { sort_order:-1 }, { user_id:crypto.randomUUID() },
+        { name:' ' }, { name:'a\0b' }, { name:'b'.repeat(101) }, { archived_at:'tomorrow' },
+    ]) assert.equal(parseRecord('subjects','POST',{...subject,...patch}),null);
     for (const patch of [
         { id: 'invalid' }, { status: 'unknown' }, { subject_id: 'unknown' }, { date: '2027-02-29' },
         { start_time: '24:60' }, { start_time: task.end_time }, { title: '   ' },
@@ -49,23 +54,30 @@ test('invalid HTTP input never reaches storage', async () => {
     assert.equal((await handleDatabase(request('GET'), 'constructor', db)).status, 404);
 });
 
-let db;
-before(async () => { db = await fixture(); });
+let db, connect, headers;
+before(async () => {
+    ({ db, connect } = await fixture());
+    headers = await signIn(connect);
+    for (const data of [subject, other]) {
+        const result = await handleDatabase(makeRequest('POST', data, headers), 'subjects', connect);
+        assert.equal(result.status, 200);
+    }
+});
 after(async () => { await db?.close(); });
 
 test('the runtime cannot administer the schema, update the revision or inspect link archives', async () => {
     for (const sql of ['create table day_planner.nope(id int)', 'update day_planner.state set revision=0',
         'select * from day_planner.unresolved_links', 'truncate day_planner.tasks']) {
-        await assert.rejects(db.query(sql), { code: '42501' });
+        await assert.rejects(connect().query(sql), { code: '42501' });
     }
 });
 
 test('paginated history includes old tasks and has stable cursors', async () => {
-    await db.query("insert into day_planner.tasks(title,date) select 'History',date '2020-01-01' from generate_series(1,109)");
+    await db.query("insert into day_planner.tasks(user_id,title,category,date) select (select id from day_planner.users where username='alice'),'History','others',date '2020-01-01' from generate_series(1,109)");
     let cursor, version;
     const ids = new Set();
     do {
-        const response = await handleDatabase(request('GET', undefined, cursor ? '?after=' + cursor : ''), 'tasks', db);
+        const response = await handleDatabase(request('GET', undefined, cursor ? '?after=' + cursor : ''), 'tasks', connect);
         assert.equal(response.status, 200);
         assert.match(response.headers.get('cache-control'), /no-store/);
         const page = await response.json();
@@ -78,7 +90,7 @@ test('paginated history includes old tasks and has stable cursors', async () => 
 });
 
 async function write(method, fields, expected = 200) {
-    const response = await handleDatabase(request(method, JSON.stringify(fields)), 'tasks', db);
+    const response = await handleDatabase(request(method, JSON.stringify(fields)), 'tasks', connect);
     assert.equal(response.status, expected);
     return (await response.json()).data;
 }
@@ -98,8 +110,8 @@ test('server versions prevent stale writes, duplicate inserts and resurrection a
 
 test('link constraints reject subject mismatches, and deletion detaches the linked task', async () => {
     const id = crypto.randomUUID();
-    await db.query("insert into day_planner.books(id,title,subject_id) values ($1, 'Book', 'maths')", [id]);
-    await write('POST', { ...task, book_id: id, subject_id: 'biology' }, 422);
+    await db.query("insert into day_planner.books(user_id,id,title,subject_id) select id,$1,'Book',$2 from day_planner.users where username='alice'", [id,subject.id]);
+    await write('POST', { ...task, book_id: id, subject_id: other.id }, 422);
     const linked = await write('POST', { ...task, book_id: id });
     await db.query('delete from day_planner.books where id=$1', [id]);
     const current = await write('PATCH', linked, 409);
@@ -108,16 +120,16 @@ test('link constraints reject subject mismatches, and deletion detaches the link
 });
 
 test('storage errors are redacted', async () => {
-    const failed = { query: async () => { throw new Error('private details'); } };
+    const failed = () => ({ transaction: async () => { throw new Error('private details'); } });
     const error = await handleDatabase(request('GET'), 'tasks', failed);
     assert.equal(error.status, 503);
     assert.doesNotMatch(await error.text(), /private details/);
 });
 
 test('hosted connections require the restricted role, verified TLS and a transaction pooler', () => {
-    const url = 'postgresql://day_planner_app.project:fixture@aws-0-region.pooler.supabase.com:6543/postgres';
+    const url = 'postgresql://day_planner_v2.project:fixture@aws-0-region.pooler.supabase.com:6543/postgres';
     assert.equal(connectionOptions(url).ssl.rejectUnauthorized, true);
     assert.throws(() => connectionOptions(url + '?sslmode=disable'));
-    assert.throws(() => connectionOptions(url.replace('day_planner_app', 'postgres')));
+    assert.throws(() => connectionOptions(url.replace('day_planner_v2', 'postgres')));
     assert.throws(() => connectionOptions(url.replace('supabase.com', 'supabase.com.example')));
 });

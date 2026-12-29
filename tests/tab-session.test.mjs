@@ -1,9 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createStore } from 'jotai/vanilla';
 import { getProof, prepareReload, setProof, takeReloadProof } from '../src/lib/tab-session.js';
-import { destroySession, isAuthenticatedAtom, verifyCredentials } from '../src/lib/auth.js';
-import { tasksAtom } from '../src/lib/atoms.js';
+import { destroySession, monitorSession, workspacePath, verifyCredentials } from '../src/lib/auth.js';
 import { idleSeconds, sessionHeader } from '../src/lib/session-policy.js';
 
 test('only a prompt reload can consume the outgoing tab proof, once', t => {
@@ -46,32 +44,27 @@ test('offline expiry clears private data and a failed logout cannot restore the 
     const requests = [];
     t.mock.method(globalThis, 'fetch', async (_, options) => {
         requests.push(options);
-        if (options.method !== 'POST') throw new TypeError('offline');
-        return Response.json({ ok: true, remaining: idleSeconds, proof: 'valid' });
+        if (options.method === 'DELETE') throw new TypeError('offline');
+        return Response.json({ ok: true, remaining: idleSeconds, proof: 'valid', account: { username: 'alice' } });
     });
-    const store = createStore();
-    const subscribe = () => store.sub(isAuthenticatedAtom, () => {});
-    let unsubscribe = subscribe();
-    assert.equal(store.get(isAuthenticatedAtom), false);
-    assert.equal(requests.length, 0);
-    store.set(isAuthenticatedAtom, await verifyCredentials('admin', 'test'));
-    store.set(tasksAtom, [{ id: 'private' }]);
+    const unsubscribe = monitorSession();
+    assert.equal(await verifyCredentials('alice', 'test'), true);
     const start = Date.now();
     t.mock.method(Date, 'now', () => start + idleSeconds * 1000 + 1);
     window.dispatchEvent(new Event('focus'));
-    assert.equal(store.get(isAuthenticatedAtom), false);
-    assert.deepEqual(store.get(tasksAtom), []);
     assert.equal(getProof(), '');
     assert.equal(requests.at(-1).method, 'DELETE');
     assert.equal(requests.at(-1).headers[sessionHeader], 'valid');
-
-    store.set(isAuthenticatedAtom, await verifyCredentials('admin', 'test'));
+    assert.equal(await verifyCredentials('alice', 'test'), true);
     destroySession();
-    store.set(isAuthenticatedAtom, false);
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(getProof(), '');
-    unsubscribe();
-    unsubscribe = subscribe();
-    assert.equal(store.get(isAuthenticatedAtom), false);
-    assert.deepEqual(requests.map(r => r.method), ['POST', 'DELETE', 'POST', 'DELETE']);
+    assert.deepEqual(requests.map(r => r.method), ['POST', 'GET', 'DELETE', 'POST', 'GET', 'DELETE']);
+});
+
+test('private return paths never navigate off-site', () => {
+    for (const path of ['https://example.com', '//example.com', '/login', '/settings?redirect=x']) {
+        assert.equal(workspacePath(path), '/planner');
+    }
+    assert.equal(workspacePath('/subjects'), '/subjects');
 });

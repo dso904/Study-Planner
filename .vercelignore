@@ -12,4 +12,5 @@ telemetry-id
 node_modules/
 docs/
 tests/
+integration/
 *.md

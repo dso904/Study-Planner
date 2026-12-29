@@ -4,7 +4,7 @@ import { json, readJson, sameOrigin } from './http.mjs';
 import { makeVerifier, passwordDigest } from './password.mjs';
 
 export const username = z.string().trim().toLowerCase().regex(/^[a-z0-9_][a-z0-9_.-]{2,31}$/);
-export const displayName = z.string().trim().min(1).max(100).refine(s => !/\p{Cc}/u.test(s));
+export const displayName = z.string().trim().min(1).max(100).refine(s => s.isWellFormed() && !/\p{Cc}/u.test(s));
 export const currentPassword = z.string().min(1).max(4096).refine(s => s.isWellFormed());
 // Count Unicode code points. Never trim, normalize or truncate a password.
 export const newPassword = currentPassword.refine(s => {

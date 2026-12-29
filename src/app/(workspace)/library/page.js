@@ -21,6 +21,8 @@ function BookEditor({ book, subject, close }) {
             return setError('This book changed. Reopen it to see the latest version.');
         }
         const fields = remove ? {} : Object.fromEntries(new FormData(event.currentTarget));
+        // A disabled select is omitted from FormData. Editing keeps the original subject.
+        if (book && !remove) fields.subject_id = book.subject_id;
         if (!book && !active.some(s => s.id === fields.subject_id)) return setError('Choose an active subject.');
         if (!remove && !fields.title.trim()) return setError('Enter the book title.');
         if (!remove) fields.title = fields.title.trim();

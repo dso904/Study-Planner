@@ -23,6 +23,11 @@ const samples = [
 
 const missed = { id: 'missed', subject: 1, title: 'Review genetics', done: false };
 const subscribe = () => () => {};
+const subscribeWidth = notify => {
+    const query = window.matchMedia('(max-width: 880px)');
+    query.addEventListener('change', notify);
+    return () => query.removeEventListener('change', notify);
+};
 const today = () => dayjs().format('YYYY-MM-DD');
 const serverDate = () => null;
 const phone = () => window.matchMedia('(max-width: 880px)').matches;
@@ -79,7 +84,7 @@ function SampleWeek({ reset }) {
     const localDate = useSyncExternalStore(subscribe, today, serverDate);
     const [rows, setRows] = useState(samples);
     const [selected, select] = useState(2);
-    const mobile = useSyncExternalStore(subscribe, phone, serverDate);
+    const mobile = useSyncExternalStore(subscribeWidth, phone, serverDate);
     const [choice, setView] = useState(null);
     const view = choice ?? (mobile ? 'Day' : 'Week');
     const [draft, edit] = useState(null);

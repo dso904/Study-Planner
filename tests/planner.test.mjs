@@ -172,17 +172,18 @@ test('reconnecting preserves an edit that was already in flight', async () => {
 });
 
 test('expiration cancels queued changes without affecting the next session', async () => {
-    const { sync, requests, rows, set, change } = setup();
-    change('update', { text: 'old' });
-    change('delete');
-    sync.reset();
-    set([item]);
-    change('update', { text: 'new' });
-    requests[0].resolve({ data: item });
-    requests[1].resolve({ data: { ...item, text: 'new' } });
-    await sync.flush();
-    assert.equal(rows()[0].text, 'new');
-    assert.equal(requests.length, 2);
+    const old = setup();
+    old.change('update', { text: 'old' });
+    old.change('delete');
+    old.sync.reset();
+    old.change('update', { text: 'late' });
+    const next = setup();
+    next.change('update', { text: 'new' });
+    old.requests[0].resolve({ data: item });
+    next.requests[0].resolve({ data: { ...item, text: 'new' } });
+    await next.sync.flush();
+    assert.equal(next.rows()[0].text, 'new');
+    assert.equal(old.requests.length, 1);
 });
 
 test('pages from different revisions are retried, then unchanged refreshes skip reads', async () => {
@@ -214,6 +215,13 @@ test('a failed table leaves the entire previous snapshot intact', async () => {
     });
     await assert.rejects(sync.load({ notes: set, tasks: () => {} }));
     assert.deepEqual(rows(), [item]);
+});
+
+test('a continuously changing history stops retrying after three incomplete snapshots', async () => {
+    let reads = 0;
+    const sync = createSync({ read: async () => ({ version:String(++reads),data:[] }) });
+    await assert.rejects(sync.load({notes:assert.fail,subjects:assert.fail}),/load failed/);
+    assert.equal(reads,6);
 });
 
 test('editors learn when their queued write commits or fails', async () => {

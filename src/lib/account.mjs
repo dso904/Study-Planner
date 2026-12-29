@@ -10,7 +10,8 @@ import {
 } from './auth-support.mjs';
 
 const sensitive = {
-    password: z.strictObject({ currentPassword, newPassword }),
+    password: z.strictObject({ currentPassword, newPassword })
+        .refine(data => data.currentPassword !== data.newPassword),
     codes: z.strictObject({ currentPassword }),
     revoke: z.strictObject({ currentPassword, sessionId: z.guid() }),
     'sign-out-all': z.strictObject({ currentPassword }),

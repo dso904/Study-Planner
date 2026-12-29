@@ -1,24 +1,3 @@
-.login {
-    background: linear-gradient(90deg,#0b0926c2, #12102d55 42%, transparent 70%), url('/twilight.webp') center / cover;
-    min-height: 100vh; min-height: 100dvh; padding: 40px 10vw;
-    display: flex; align-items: center;
-}
-.login-form {
-    background: linear-gradient(130deg,#1c1936f7,#101022f7); border: 1px solid #ded0ff36;
-    width: 422px; max-width: 100%; padding: clamp(24px,3vw,40px);
-    border-radius: 24px; box-shadow: 0 30px 90px #08072255;
-}
-.login-form h1 { margin: 39px 0 2px; font-size: 30px; }
-.login-form p { margin-bottom: 25px; }
-.login-form label { margin-bottom: 18px; }
-.login-form label > span { position: relative; display: flex; align-items: center; }
-.login-form label > span > svg { position: absolute; left: 15px; width: 17px; color: #aea9c6; }
-.login-form label input { padding: 0 44px; height: 48px; }
-.login-form .icon-btn { position: absolute; right: 5px; }
-.login-form .login-submit { width: 100%; height: 46px; margin-top: 25px; font-size: 14px; }
-.login-form small { display: flex; gap: 8px; margin-top: 16px; color: var(--muted); font-size: 12px; }
-.login-form small svg { margin-top: 2px; }
-
 .modal {
     margin: auto; padding: 0; color: var(--text); background: var(--panel); border: 1px solid #ffffff20;
     border-radius: 20px; width: min(94vw, 550px); max-height: 94dvh;
@@ -33,14 +12,14 @@
 .modal footer { border-bottom: 0; border-top: 1px solid var(--line); justify-content: end; }
 .modal footer .danger { margin-right: auto; padding: 0; }
 .fields { display: grid; min-width: 0; gap: 17px; padding: 23px; }
-.fields label, .field, .login label { font-size: 12px; font-weight: 540; color: #d3d1e4; display: grid; gap: 7px; min-width: 0; }
-.fields :is(input:not([type=checkbox]),select,textarea), .login input, .search input, .selector {
+.fields label, .field { font-size: 12px; font-weight: 540; color: #d3d1e4; display: grid; gap: 7px; min-width: 0; }
+.fields :is(input:not([type=checkbox]),select,textarea), .search input, .selector {
     width: 100%; min-width: 0; background: #100f1e; border-radius: 9px; height: 41px;
     border: 1px solid #ffffff20; padding: 0 11px; color: var(--text); font: inherit; font-weight: 440; font-size: 13px;
 }
 .fields textarea { padding: 10px; resize: vertical; height: auto; min-height: 72px; }
 .fields .task-name:not([type=checkbox]) { font-size: 17px; font-weight: 540; height: 48px; }
-.fields :is(input,textarea,select):focus, .login input:focus, .search input:focus, .selector:focus { outline: 2px solid #b197ff; outline-offset: 1px; }
+.fields :is(input,textarea,select):focus, .search input:focus, .selector:focus { outline: 2px solid #b197ff; outline-offset: 1px; }
 .form-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 12px; }
 .form-row.schedule-fields { grid-template-columns: 1.25fr 1fr 1fr; }
 .duration { margin-top: -8px; color: var(--accent); font-size: 12px; }
@@ -73,12 +52,10 @@
 input[type=checkbox] { accent-color: #9574ff; width: 17px; height: 17px; flex-shrink: 0; }
 .note input:checked + .note-text { color: var(--muted); text-decoration: line-through; }
 @media(max-width: 600px) {
-    .login { padding: 24px 15px; background-position: 67% center; justify-content: center; }
-    .login-form h1 { margin-top: 26px; }
     .fields { padding: 16px; gap: 14px; }
     .modal-head, .modal footer { padding: 12px 16px; flex-wrap: wrap; }
     .modal footer .btn { padding-inline: 8px; font-size: 12px; }
-    .fields :is(input:not([type=checkbox]),select,textarea), .login input, .search input { font-size: 16px; }
+    .fields :is(input:not([type=checkbox]),select,textarea), .search input { font-size: 16px; }
     .form-row, .form-row.schedule-fields { grid-auto-flow: row; grid-template-columns: repeat(2,minmax(0,1fr)); }
     .schedule-fields label:first-child, .form-row label:only-child { grid-column: 1/-1; }
 }

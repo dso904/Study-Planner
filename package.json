@@ -12,6 +12,7 @@
     "lint": "eslint --max-warnings=0",
     "check": "npm run lint && npm test && npm run build",
     "test": "node --test",
+    "test:integration": "node integration/run.mjs",
     "auth:generate": "node scripts/generate-auth.mjs",
     "db:migrate": "node scripts/migrate.mjs",
     "config:check": "node --env-file-if-exists=.env.local scripts/check-config.mjs"
@@ -29,9 +30,11 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "0.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
+    "playwright": "^1.66.1",
     "typescript": "^5.9.3"
   },
   "type": "module"
