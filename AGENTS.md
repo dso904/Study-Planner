@@ -18,4 +18,6 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 ## Multi-user upgrade
 
-Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) before working on the upgrade. Resume from its handoff log and update it at each pause. The user reserves all testing, review, debugging and cleanup for P9, followed by documentation in P10.
+Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the upgrade handoff and [DEPLOYMENT.md](DEPLOYMENT.md) for the owner procedure. Keep production operations separate from implementation. Use disposable credentials for tests and fictional data for previews. Never publish owner URLs, verifiers, session secrets, recovery codes or backups.
+
+Preserve the session-bound transaction and owner predicates for all planner operations. Run `npm run check` before `npm run test:integration`. See [REPORT.md](REPORT.md) for prerequisites and limits. Keep historical SQL fixtures under tests separate from installation scripts.

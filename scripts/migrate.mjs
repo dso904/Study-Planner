@@ -38,7 +38,7 @@ async function installed(db) {
     return info;
 }
 
-async function run(db, options) {
+export async function runMigration(db, options, command, env) {
     await db.query("set local search_path = pg_catalog, pg_temp; set local lock_timeout = '10s'; set local row_security = on");
     const { rows: [lock] } = await db.query('select pg_try_advisory_xact_lock(190713, 2) as acquired');
     requireCondition(lock.acquired, 'Migration already in progress');
@@ -123,7 +123,7 @@ async function main() {
         await db.connect();
         await db.query('begin');
         try {
-            await run(db, options);
+            await runMigration(db, options, command, env);
             await db.query('commit');
         } catch (error) {
             await db.query('rollback').catch(() => {});
@@ -134,7 +134,22 @@ async function main() {
     }
 }
 
-main().then(() => console.log('Migration command complete.')).catch(error => {
+if (import.meta.main && (command === '--help' || !command)) {
+    console.log(`npm run db:migrate -- <mode>
+  --status         Identify the source or show installation ID, version and switches
+  --fresh          Install an empty planner with registration closed
+  --upgrade        Import one recognized public or private single-user planner
+  --update         Upgrade an intermediate schema 2 installation to schema 3
+  --maintenance    Close access and registration
+  --owner-access   Enable existing accounts, keep registration closed
+  --enable-signup  Allow registration after owner checks
+
+Read DEPLOYMENT.md before use. Use a separate owner shell with PLANNER_MIGRATION_URL.
+Set PLANNER_MAINTENANCE=1 and PLANNER_SIGNUP_ENABLED=0 for installation or upgrade.
+Upgrade and update need PLANNER_BACKUP_DIR. Import needs the original PLANNER_PASSWORD_HASH.
+Controls and update need PLANNER_INSTALLATION_ID. No .env file is loaded automatically.`);
+    if (!command) process.exitCode = 1;
+} else if (import.meta.main) main().then(() => console.log('Migration command complete.')).catch(error => {
     // Driver errors can contain secrets, table data or the full connection URL.
     const code = error instanceof MigrationGuard ? error.message :
         /^[0-9A-Z_]{5,24}$/.test(error.code) ? error.code : 'CONFIG_OR_PREFLIGHT';

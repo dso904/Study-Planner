@@ -1,12 +1,12 @@
 # Day Planner multi-user implementation plan
 
-**Last updated 2026-12-29 · Baseline `main` at `6bd411c` · P9 local verification complete**
+**Last updated 2026-12-29 · Baseline `main` at `6bd411c` · P1–10 complete**
 
-**Resume here.** P9 passed on the isolated test stack using the P1–8 implementation at `7754f96` plus working-tree fixes. Stop here per the user's phase-specific request. Next is P10 when requested, including the detailed owner migration and rollout procedure. Production setup and release remain separate. The existing example environment and deployment guides still describe the old installation.
+**Owner handoff.** Read [DEPLOYMENT.md](DEPLOYMENT.md) before making any production changes. The multi-user implementation and Phase 9 corrections are recorded in `7754f96` and `eeef936`. Vercel reported Production success for both. [Public verification](REPORT.md#vercel-verification) passed on the listed domain. Hosted database inspection was excluded by request. Migration status, real owner login, account data reconciliation and the decision to open signup remain with the owner.
 
 ## Working agreement and handoff
 
-This file is the shared record for the upgrade. The existing product and deployment guides describe the single-account application until P10. Read [AGENTS.md](AGENTS.md) and the relevant guides in `node_modules/next/dist/docs/app/` before writing code. Start with the authentication, data security, route groups, layouts, and route handler guides. Respect the installed version and its upgrade notices.
+This file preserves the approved plan and historical handoffs. Use the current [tour](README.md), [deployment procedure](DEPLOYMENT.md), [security report](REPORT.md) and [UI review](UI_REPORT.md) for the delivered application. Read [AGENTS.md](AGENTS.md) and the relevant guides in `node_modules/next/dist/docs/app/` before writing code. Respect the installed version and its upgrade notices.
 
 | Phase | Deliverable | Status |
 | --- | --- | --- |
@@ -19,7 +19,7 @@ This file is the shared record for the upgrade. The existing product and deploym
 | P7 | Public website and interactive temporary planner | Verified in P9 locally |
 | P8 | Login, registration, recovery, onboarding and account settings screens | Verified in P9 locally |
 | P9 | Complete test suite, migration rehearsal, security review, debugging and cleanup | Passed locally |
-| P10 | Repository documentation, examples and release handoff | Pending |
+| P10 | Repository documentation, examples and release handoff | Complete |
 
 **Phase order is a user requirement.**
 
@@ -41,7 +41,8 @@ Work in pairs only (P1–2, P3–4, P5–6, P7–8, P9–10). Stop after each pa
 | 2026-12-29 | P6 | Updated all five planner pages, shared components, print and task editors, subject-editor, workspace CSS, subjects.mjs, records.mjs, atoms.js, database.mjs and sync.mjs. Added /api/db/subjects/order for atomic adjacent moves. P9 must cover gaps and ties in order, simultaneous moves, archival and referenced deletion, zero/many subjects, accessibility, print and mobile. No pending product decisions. Pause before P7–8. |
 | 2026-12-29 | P7 | Wrote src/app/(public)/{layout.js,page.js,public.css,home.css,opengraph-image.js}, src/components/{site-nav,planner-demo}.jsx. Demo uses local fictional sample sessions. P9 to cover navigation, temporary state disposal, keyboard and touch interactions, share image and responsive layout. Next is P8. |
 | 2026-12-29 | P8 | Wrote public account routes and styles, account-fields, save-codes, login-page, account-client and settings. Updated auth, recovery, session-root, client-layout, planner, subjects, task-modal and calendar styles. Paused after implementation. Next is the comprehensive P9 review, testing and correction phase, followed by P10. |
-| 2026-12-29 | P9 | Updated tests, frozen SQL fixtures, integration scripts, dependencies, Vercel exclusions, migration and privilege guards, account validation, library, shared UI, demo, root metadata and styles. Final clean run passed including concurrent moves with tied positions, revocation and maintenance locking. See P9 evidence below. P10 and the owner procedure are pending. |
+| 2026-12-29 | P9 | Updated tests, frozen SQL fixtures, integration scripts, dependencies, Vercel exclusions, migration and privilege guards, account validation, library, shared UI, demo, root metadata and styles. Final clean run passed including concurrent moves with tied positions, revocation and maintenance locking. See P9 evidence below. |
+| 2026-12-29 | P10 | Updated README, DEPLOYMENT, REPORT, UI_REPORT, AGENTS, .env.example, script help, SQL usage notes, banner, 14 screenshots and two PDFs. Verified the public deployment, CLI help, offline configuration, lint, PowerShell syntax, links and preview files. No production writes. Owner to follow the runbook starting with source discovery and protection of the original verifier. |
 
 ### P7–8 implementation handoff
 
@@ -256,7 +257,7 @@ Update documentation only after P9. Describe the delivered behavior and measured
 - **Configuration and visuals** — align `.env.example`, script help, SQL usage notes, repository instructions, diagrams, `docs/day-planner.svg`, screenshots and PDF previews with the final product. Use fictional data only. Update cross-links and remove stale setup guidance. Preserve Next.js-managed AGENTS.md blocks.
 - **Closeout** — update this tracker with completed work, P9 evidence references, remaining operational steps and actual deployment state. Keep release approval distinct from implementation completion.
 
-### Production runbook to document in P10
+### Production runbook requirements
 
 Production execution is a separate authorized operation. The implementation ends with the documentation handoff. Use only the procedure rehearsed in P9.
 

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1140" height="236" viewBox="0 0 1140 236" role="img" aria-labelledby="title description">
   <title id="title">Day Planner</title>
-  <desc id="description">An open book and a week of color-coded study sessions against a violet twilight sky.</desc>
+  <desc id="description">Day Planner. Organize your week with your own subjects, study sessions and reading list.</desc>
   <defs>
     <linearGradient id="sky" x2="1" y2=".32">
       <stop stop-color="#100f21"/><stop offset=".55" stop-color="#211943"/><stop offset="1" stop-color="#442775"/>
@@ -32,7 +32,7 @@
     </g>
     <g font-family="Inter, Segoe UI, Arial, sans-serif">
       <text x="168" y="125" font-size="66" font-weight="700" letter-spacing="-2.6" fill="#fff">Day Planner</text>
-      <text x="172" y="164" font-size="20" fill="#dbcdfb">A study week in five colors.</text>
+      <text x="172" y="164" font-size="20" fill="#dbcdfb">Your subjects. Your study week.</text>
     </g>
     <g transform="translate(748 30) rotate(-4 162 87)">
       <rect width="324" height="174" y="8" rx="18" fill="#170e39" opacity=".45"/>

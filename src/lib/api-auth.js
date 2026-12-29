@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { idleSeconds, sessionHeader } from './session-policy.js';
 import { json, sameOrigin } from './http.mjs';
 import { checkPassword } from './password.mjs';
-import { database } from './supabase-server.js';
+import { database, databaseFailureStage } from './supabase-server.js';
+import { configurationIssue } from './deployment.mjs';
 import {
     allowed, candidate, cookie, cookieHash, currentPassword, digest, forbidden, limited,
     passwordWork, randomToken, readForm, sign, unauthorized, unavailable, username,
@@ -38,18 +39,44 @@ export function sessionPrecheck(request) {
     }
 }
 
+// Only fixed categories are safe in function logs. A driver error can include
+// the connection URL, query parameters, details of a row or the submitted data.
+const loginFailures = new Map([
+    ['28P01', 'DATABASE_PASSWORD'], ['28000', 'DATABASE_AUTH'],
+    ['42501', 'DATABASE_PERMISSIONS'], ['P0002', 'DATABASE_CLOSED'],
+    ['42P01', 'MISSING_TABLE'], ['42883', 'MISSING_FUNCTION'],
+    ['53300', 'CONNECTION_LIMIT'], ['57014', 'QUERY_CANCELLED'], ['55P03', 'LOCK_TIMEOUT'],
+    ['ENOTFOUND', 'DNS'], ['EAI_AGAIN', 'DNS'], ['ECONNREFUSED', 'CONNECTION_REFUSED'],
+    ['ECONNRESET', 'CONNECTION_RESET'], ['ETIMEDOUT', 'CONNECTION_TIMEOUT'],
+    ['SELF_SIGNED_CERT_IN_CHAIN', 'TLS_CHAIN'], ['UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'TLS_CHAIN'],
+    ['UNABLE_TO_GET_ISSUER_CERT_LOCALLY', 'TLS_CHAIN'], ['CERT_HAS_EXPIRED', 'TLS_EXPIRED'],
+    ['ERR_TLS_CERT_ALTNAME_INVALID', 'TLS_HOST'],
+]);
+
+function reportLoginFailure(error, operation) {
+    const stage = databaseFailureStage(error);
+    const reason = configurationIssue() ?? loginFailures.get(error?.code) ??
+        (stage === 'database-url' ? 'INVALID_DATABASE_URL' :
+            process.env.PLANNER_MAINTENANCE === '1' ? 'MAINTENANCE' : 'UNCLASSIFIED');
+    console.error('Planner login unavailable', operation, stage ?? 'application', reason);
+}
+
 export async function login(request, connect = database) {
     const { data, error } = await readForm(request, credentials);
     if (error) return error;
+    let operation = 'attempt-limit';
     try {
         const db = connect();
         if (!await allowed(db, request, 'login', data.username)) return limited();
+        operation = 'account-lookup';
         const account = await candidate(db, data.username);
+        operation = 'password-check';
         const valid = await passwordWork(() => checkPassword(data.password, account?.verifier ?? dummyVerifier));
         if (valid instanceof Response) return valid;
         const invalid = () => json({ error: 'Invalid credentials' }, 401);
         if (!valid || !account) return invalid();
 
+        operation = 'session-open';
         const token = randomToken();
         const hash = digest(token);
         const { rows } = await db.query('select day_planner.open_session($1,$2,$3,$4) as opened',
@@ -57,7 +84,8 @@ export async function login(request, connect = database) {
         if (!rows[0]?.opened) return invalid();
         return json({ ok: true, remaining: idleSeconds, proof: proof(hash, Date.now() + idleSeconds * 1000) },
             200, { 'Set-Cookie': cookie('planner', token) });
-    } catch {
+    } catch (failure) {
+        reportLoginFailure(failure, operation);
         return unavailable();
     }
 }

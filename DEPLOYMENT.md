@@ -1,319 +1,364 @@
-# Set up Day Planner
+# Day Planner deployment and migration
 
-[← README](README.md) · [Database](#2-create-a-supabase-project) · [RLS prompt](#rls-prompt) · [Passwords](#5-prepare-the-planner-login) · [Local setup](#6-configure-the-local-server) · [Certificate](#certificate-setup) · [Vercel](#7-host-the-planner-on-vercel) · [Phone](#8-check-sync-across-devices) · [Troubleshooting](#troubleshooting)
+**Start here if you already use Day Planner.** Keep your existing Supabase project, your original `PLANNER_PASSWORD_HASH` and your planner password. Inspect the database before selecting an operation. Use `--upgrade` for a recognized single-user installation. **Never choose `--fresh` to solve a failed upgrade.**
 
-Start with a copy of the code and an empty Supabase project. By the end of step 6 you can sign in on your computer and save a study plan. Steps 7 and 8 put the same planner online so you can use it on your phone with the computer turned off.
+[Before the push](#1-before-the-push) · [Owner shell](#2-prepare-the-owner-shell) · [Choose the path](#3-identify-the-source) · [Migration](#5-run-one-migration) · [Restore drill](#6-prove-the-backup-restores) · [Vercel](#9-configure-vercel) · [Open access](#10-open-access-in-order) · [Rollback](#rollback-and-incident-response) · [Troubleshooting](#troubleshooting)
 
-| Goal | What you need | Steps |
-| --- | --- | --- |
-| Explore the code and run the tests | Node.js 24 and a copy of the repository | 1 |
-| Run the app locally | A Supabase account and an internet connection | 1–6 |
-| Access the planner anywhere | A GitHub repository you can deploy and a Vercel account | 1–8 |
+## What has already happened
 
-**Where your information lives** — GitHub stores the code. Supabase stores the planner records and login sessions. The local Next.js server and Vercel can both read and write the same database. Each browser signs in separately. The phone only needs the hosted URL and the planner login.
+Phase 9 rehearsed migration, backup restoration, real PostgreSQL transactions, account isolation and browser flows **on disposable local infrastructure**. Phase 10 captured new previews with fictional data. Vercel reported a successful Production deployment for the Phase 9 commit `eeef936`. See the [public verification record](REPORT.md#vercel-verification).
 
-> [!IMPORTANT]
-> Each planner has one shared account called `admin`. Anyone with this password can edit or delete all planner records. Save your credentials in a password manager. Keep private settings, terminal output and database backups out of Git.
+**Your next step is to check the installation status.** Preserve your existing verifier first. Follow the appropriate path below. Skip completed operations once you have verified their results. The Phase 10 verification covered public Vercel behavior only. Hosted Supabase was outside its scope. A working homepage alone cannot establish whether your data has migrated.
 
-## 1. Clone and check the project
+## 1. Before the push
 
-1. Install [Node.js 24 LTS](https://nodejs.org/en/download) and [GitHub Desktop](https://desktop.github.com/). Sign in to GitHub Desktop.
-2. Choose the repository you want to clone. For hosting, use a repository you can connect to Vercel. If you need your own copy, check the project’s permissions before creating a fork or publishing code.
-3. On the GitHub repository page, choose **Code → Open with GitHub Desktop**. Choose the local folder and click **Clone**. See [GitHub’s cloning instructions](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository).
-4. In GitHub Desktop, choose **Repository → Show in Explorer** on Windows or **Show in Finder** on macOS. Open a terminal in the folder that contains [package.json](package.json).
-5. Run these commands one at a time in PowerShell. On Windows, `npm.cmd` works even when PowerShell blocks `npm.ps1`.
+1. Open the current Vercel project. In **Deployments** record the current commit and the last known working single-user release. Record its environment configuration privately, including the original verifier, restricted database URL and any CA certificate. Keep the old release and matching settings for rollback. Use an existing private backup if a secret is masked. If a legacy owner verifier is missing, **stop before upgrade**.
+2. In Supabase record the intended project reference, region and PostgreSQL version. For an existing planner, verify this is the project holding the original records. For a new installation, create a separate project and save its database password in a password manager. Leave `day_planner` out of the Data API exposed schemas. The application uses SQL through the server.
+3. Use a clean, trusted checkout on a private machine. Install [Node.js 24](https://nodejs.org/en/download), [PostgreSQL for Windows](https://www.postgresql.org/download/windows/) with client tools, and PowerShell. PostgreSQL 15 or newer is required. Prefer matching client and server major versions. An older `pg_dump` cannot dump a newer server. Add the PostgreSQL `bin` directory to your user PATH and reopen PowerShell. See [pg_dump compatibility](https://www.postgresql.org/docs/current/app-pgdump.html).
+4. At the repository root, before loading any secrets, run the commands below. Stop on any failure. The integration suite has [extra local prerequisites](REPORT.md#reproduce-the-checks).
 
 ```powershell
 node --version
 npm.cmd --version
+pg_dump --version
+pg_restore --version
+psql --version
 npm.cmd ci
 npm.cmd run check
+npm.cmd audit
+npm.cmd run test:integration
+npm.cmd run db:migrate -- --help
 ```
 
-**Other terminals** — These commands also work in Windows Command Prompt. On macOS or Linux, use `npm` wherever this guide uses `npm.cmd`. Run all commands from the repository root.
+5. Review the GitHub Desktop change list. Include all migrations, scripts, tests, the lockfile and documentation. Exclude actual `.env` files, certificates, dumps and recovery codes. Commit locally. Before pushing to a production branch, check **Settings → Git**, deployment protection and the environments on each branch. Keep untrusted builds and previews disconnected from production. A push can cause a deployment. Use the cutover sequence below.
+6. Agree on a maintenance window. Have a recent independent backup and a way to recover it on a separate target. The runner also creates a planner-only archive on upgrade. Neither that archive nor a Git commit includes all project settings, global roles or passwords.
 
-**Checkpoint** — Node should report `v24.x`. The install uses the lockfile. The check runs lint, isolated tests and a production build without live credentials. Resolve any errors before configuring the database.
+### Credentials and where they belong
 
-## 2. Create a Supabase project
+| Value | Where it belongs | Purpose |
+| --- | --- | --- |
+| Existing planner username and password | Owner's password manager and login form | Imported account is `admin`. No reset is required by migration. |
+| `PLANNER_PASSWORD_HASH` | Owner shell, legacy import only | Original full `v1.` verifier from the protected single-account version. It is sensitive. |
+| `PLANNER_MIGRATION_URL` | Owner shell only | Privileged `postgres` direct or session-mode connection |
+| `PLANNER_MIGRATION_CA_FILE` | Owner shell only, when needed | Absolute path to a trusted CA bundle for both migration and dump |
+| `PLANNER_BACKUP_DIR` | Owner shell only | Existing absolute private directory outside the repository |
+| `PLANNER_INSTALLATION_ID` | Owner shell only | UUID returned by `--status` after installation. Different from the Supabase project reference. |
+| `PLANNER_DATABASE_URL` | Restricted runtime only | New database role and its own credential |
+| `PLANNER_SESSION_SECRET` | Restricted runtime only | 64 lowercase hex characters, shared across instances for one installation |
+| `PLANNER_DATABASE_CA` | Runtime when needed | Trusted PEM content, with line breaks represented by literal `\n` |
+| `PLANNER_MAINTENANCE` and `PLANNER_SIGNUP_ENABLED` | Separate owner and runtime environments | Use the exact values specified at each stage |
 
-1. Sign in to the [Supabase dashboard](https://supabase.com/dashboard). Choose **New project** and select an organization.
-2. Give the project a name, choose a region and save the database owner password privately. Reserve this password for database administration.
-3. Create the project and wait for it to finish provisioning. Record the project reference. You will need it for the connection string in step 4.
-4. Open **SQL Editor → New query** in this project. You can leave Supabase Auth and the Data API unconfigured. Day Planner handles sign-in and connects directly to PostgreSQL through the pooler.
+Never put owner credentials in a Vercel project, a client bundle, a command argument or a tracked file. Never prefix planner or Supabase settings with `NEXT_PUBLIC_`. The application rejects those public prefixes. No Supabase anon key, service role key, email provider or OTP secret is required.
 
-> [!CAUTION]
-> Use a dedicated, empty project with PostgreSQL 15 or later for this walkthrough. The schema script can move tables named `tasks`, `chapters`, `books` and `notes` out of `public` and change their access policies. If the database contains data, stop and review the SQL and [backup options](https://supabase.com/docs/guides/platform/backups) before making any changes.
+## 2. Prepare the owner shell
 
-## 3. Create the tables and verify security
+Open a **new private PowerShell window A** at the repository root. Do not use a logged terminal or a shared screen. The migration CLI reads the current process environment. It does not load `.env.local`.
 
-Open [supabase-scheme.sql](supabase-scheme.sql) in your editor. Copy the **entire file**, including `begin` and `commit`, into the SQL Editor. Confirm the project name and click **Run**. Run the password script separately in step 4.
-
-### RLS prompt
-
-**“Run without RLS” or “Run and enable RLS”?** For the complete, unchanged `supabase-scheme.sql`, choose **Run without RLS** if the editor offers this choice. The script itself enables row level security (RLS) on all seven runtime tables and creates the `planner_runtime` policies before committing.
-
-This choice applies only to the complete script. Keep RLS enabled and the `day_planner` schema out of the Data API’s exposed schemas. If the query fails, inspect the error before continuing. Running selected fragments can leave the database incomplete. See [Supabase row level security](https://supabase.com/docs/guides/database/postgres/row-level-security).
-
-### Verify the tables
-
-Run this read-only query in a new SQL Editor tab.
-
-```sql
-select (select count(*) from day_planner.tasks) as tasks,
-       (select count(*) from day_planner.chapters) as chapters,
-       (select count(*) from day_planner.books) as books,
-       (select count(*) from day_planner.notes) as notes,
-       (select count(*) from day_planner.unresolved_links) as links_to_review;
-```
-
-**Expected** — All five counts are zero in an empty planner. The first four count your planner records. The last counts unresolved references in an owner-only archive.
-
-### Verify the policies
-
-Run this read-only query separately.
-
-```sql
-select t.tablename, t.rowsecurity as rls_enabled,
-       exists (
-         select 1 from pg_policies p
-         where p.schemaname = t.schemaname and p.tablename = t.tablename
-           and p.policyname = 'planner_runtime'
-           and 'day_planner_app' = any(p.roles)
-       ) as runtime_policy
-from pg_tables t
-where t.schemaname = 'day_planner'
-  and t.tablename in ('tasks','books','chapters','notes','sessions','login_limits','state')
-order by t.tablename;
-```
-
-**Expected** — Seven rows with `rls_enabled` and `runtime_policy` both true. If a table or policy is missing, stop and check the complete migration. `unresolved_links` is an owner-only archive protected by privileges. The runtime role should never receive access to it.
-
-## 4. Connect with the restricted database role
-
-1. Open [database/rotate-login.sql](database/rotate-login.sql). Copy the whole file into a new SQL Editor query in the same project.
-2. Run it **once**. It enables login for `day_planner_app`, the restricted role the application uses.
-3. Save the returned `one_time_password` as **Day Planner database role password**. The value is displayed once and remains usable until changed.
-
-> [!WARNING]
-> Each run changes the role password and revokes planner sessions. Keep this script out of build commands. You only need one database role password for all trusted servers connecting to this planner.
-
-### Build the database URL
-
-In Supabase click **Connect**. Find the **shared transaction pooler** connection string. Copy the exact pooler hostname and the project reference. The app requires a hostname ending in `.pooler.supabase.com`, port `6543`, and database `postgres`. See [Supabase connection modes](https://supabase.com/docs/guides/database/connecting-to-postgres).
+In Supabase use **Connect** for the exact host, project reference and port. Use one of the following URL shapes for the owner. Replace the bracketed fields privately, percent-encode special characters in the password component only, and omit query strings and fragments.
 
 ```text
-postgresql://day_planner_app.<PROJECT_REF>:<ROLE_PASSWORD>@<POOLER_HOST>:6543/postgres
+postgresql://postgres:<encoded-password>@db.<project-ref>.supabase.co:5432/postgres
+postgresql://postgres.<project-ref>:<encoded-password>@<pooler-host>:5432/postgres
 ```
 
-Supabase may show `postgres.<PROJECT_REF>` as the username in the suggested URI. Replace the `postgres.` prefix with `day_planner_app.`. Leave the final `/postgres` database name intact. If your host looks like `aws-1-ap-south-1.pooler.supabase.com`, keep it exactly as displayed. Your region and pooler index may differ.
+The first uses the direct database host, which may require IPv6. The second uses the shared session pooler for IPv4 networks. The pooler host ends in `.pooler.supabase.com`. Never run migrations over transaction mode. See [Supabase connection modes and TLS](https://supabase.com/docs/guides/database/connecting-to-postgres).
 
-Replace all three placeholders, including angle brackets. Use the database role password from this step. Keep the dot after `day_planner_app`. Do not include a second protocol, a second port, spaces or query parameters like `?sslmode=require`. The server verifies TLS itself. Save the finished URL privately.
+```powershell
+function Read-PlannerPrivateValue([string]$Prompt) {
+    $value = Read-Host $Prompt -AsSecureString
+    return [System.Net.NetworkCredential]::new('', $value).Password
+}
+$env:PLANNER_MIGRATION_URL = Read-PlannerPrivateValue 'Owner URL'
+$env:PLANNER_MAINTENANCE = '1'
+$env:PLANNER_SIGNUP_ENABLED = '0'
+$env:PLANNER_BACKUP_DIR = Read-Host 'Absolute path to a private backup folder outside the checkout'
+New-Item -ItemType Directory -Force -Path $env:PLANNER_BACKUP_DIR | Out-Null
+```
 
-## 5. Prepare the planner login
+Use an access-restricted, encrypted folder outside cloud sync. The helper hides input and keeps pasted values out of command history. The running process and child processes can still read their environment. Close this shell when finished.
 
-In a private terminal in the repository folder, run this once.
+**Certificate verification.** Hosted Node connections require certificate and hostname verification. The migration backup also uses libpq `verify-full`. From Supabase **Database settings → SSL configuration**, download the server root certificate when required for the selected endpoint. Verify the issuer for the actual host. A pooler may use a different chain from the direct server. Provide a trusted PEM bundle for that endpoint if the default trust stores are insufficient.
+
+```powershell
+# Optional in window A. Use the absolute path, not the PEM text.
+$env:PLANNER_MIGRATION_CA_FILE = Read-Host 'Path to trusted root CA bundle'
+```
+
+If Node connects and `pg_dump` fails, check libpq's CA file as well. Do not disable TLS, set `NODE_TLS_REJECT_UNAUTHORIZED=0` or add URL parameters. See [PostgreSQL TLS verification](https://www.postgresql.org/docs/current/libpq-ssl.html).
+
+## 3. Identify the source
+
+In window A, run the read-only discovery command before making changes.
+
+```powershell
+npm.cmd run db:migrate -- --status
+if ($LASTEXITCODE -ne 0) { throw 'Stop and inspect the source' }
+```
+
+| Result | Action |
+| --- | --- |
+| `Detected source: private` | Existing single-user schema. Follow the legacy upgrade path. |
+| `Detected source: public` | Historical public tables. Upgrade requires a compatible original verifier. If the old build used only a shared header or plaintext password, stop and obtain a supported conversion plan. |
+| `Detected source: fresh` | Proceed only if you deliberately selected a new, empty planner target. If expecting existing records, stop and recheck the project. |
+| `Installation … version 2 …` | Intermediate multi-user schema. Use the update path. |
+| `Installation … version 3 …` | Already installed. Record the UUID and both flags. Reconcile first. Skip installation and preserve valid runtime credentials. |
+| Anything else, unexpected counts or a nonzero exit | Keep writes closed. Diagnose the target, version, roles, mixed copies or unknown schema objects before changing anything. |
+
+For an installed target only, use the UUID from the intended database.
+
+```powershell
+$env:PLANNER_INSTALLATION_ID = Read-Host 'Installation UUID from status'
+```
+
+## 4. Freeze writes and record a baseline
+
+Changing variables in window A **does not stop the running application**.
+
+- **Legacy install.** Let current saves finish and close all clients. Restrict access to all old deployments, aliases and integrations. If your project supports it, enable protection for all deployments during the maintenance window. Check from a signed-out browser. Standard Protection can leave production domains public. For public legacy tables also stop direct Data API writers. If you cannot reliably stop writes, postpone the cutover. See [Vercel deployment protection](https://vercel.com/docs/deployment-protection).
+- **Already installed.** With the matching installation ID, run `npm.cmd run db:migrate -- --maintenance`, then `--status`. Confirm `maintenance true signup false`. Put the runtime in `1/0` maintenance as well. If you only inspected a healthy v3 install and have no maintenance work, leave it running.
+- **Fresh.** Keep registration closed. There is no previous user to import.
+
+For legacy installations, in a private Supabase **SQL Editor** session as the database owner, record the counts below before migration. Replace all four `day_planner.` prefixes with `public.` only when status identified `public`. Keep a few familiar IDs, timestamps, task links and dates privately for comparison. Never paste row contents into tickets or documentation.
+
+```sql
+select 'tasks' as collection, count(*) as rows from day_planner.tasks
+union all select 'books', count(*) from day_planner.books
+union all select 'chapters', count(*) from day_planner.chapters
+union all select 'notes', count(*) from day_planner.notes;
+```
+
+Take the final independent backup after writes have drained. Record its time, the project reference, source type and corresponding release. Keep all old clients blocked through reconciliation.
+
+## 5. Run one migration
+
+**A. Existing private or public planner.** In window A supply the original verifier exactly as stored, without an assignment prefix, quotes or spaces. Do not generate a new session secret in its place.
+
+```powershell
+$env:PLANNER_PASSWORD_HASH = Read-PlannerPrivateValue 'Original PLANNER_PASSWORD_HASH'
+try {
+    npm.cmd run db:migrate -- --upgrade
+    if ($LASTEXITCODE -ne 0) { throw 'Upgrade stopped. Keep access closed.' }
+} finally {
+    Remove-Item Env:PLANNER_PASSWORD_HASH -ErrorAction SilentlyContinue
+}
+```
+
+The runner locks the source, takes a custom archive, stages the original tables, creates the owner, maps the five historical subjects to editable rows and checks IDs, relationships, fields, timestamps and archived link values. It retires the staged source only after reconciliation in the same transaction. Unrecognized subjects or schema drift stop the operation. Old sessions are discarded.
+
+**B. Brand-new project only.** Run `npm.cmd run db:migrate -- --fresh`. There is no imported owner, sample data, default password or initial account. The username `admin` remains reserved.
+
+**C. Intermediate schema version 2 only.** With maintenance confirmed, the installation UUID and backup directory set, run `npm.cmd run db:migrate -- --update`. This backs up the intermediate schema and applies its account upgrade.
+
+**After the selected command**, check its exit code and run discovery again. Never proceed on an ambiguous result.
+
+```powershell
+npm.cmd run db:migrate -- --status
+if ($LASTEXITCODE -ne 0) { throw 'Cannot confirm installation' }
+$env:PLANNER_INSTALLATION_ID = Read-Host 'Confirmed installation UUID'
+```
+
+Expect `Installation <uuid> version 3 maintenance true signup false` after a new installation, upgrade or update. Preserve this UUID privately. On an interruption, inspect status before retrying. A completed import does not need to be rerun. Never paste the retired `supabase-scheme.sql`, individual migration files or test fixtures into production.
+
+## 6. Prove the backup restores
+
+Skip only for a fresh installation. For `--upgrade` or `--update`, find the new `day-planner-<timestamp>` folder under `PLANNER_BACKUP_DIR`. It should contain `before-upgrade.dump`. Public imports also include `before-restore.sql`. Retain both together. The runner lists the archive contents. The restore below proves the archive can actually be read.
+
+Use a **separate, newly initialized local PostgreSQL cluster** containing no other databases of value. Keep it private, listening on loopback, with password authentication. Run the following in a new PowerShell window with no remote connection settings. Use a unique empty directory and a free local port. Choose a temporary password at the prompt. Use only archives you created and trust. See [PostgreSQL restore options](https://www.postgresql.org/docs/current/app-pgrestore.html).
+
+```powershell
+$archive = Read-Host 'Absolute path to the timestamped archive folder'
+$dump = Join-Path $archive 'before-upgrade.dump'
+$dependency = Join-Path $archive 'before-restore.sql'
+if (-not (Test-Path -LiteralPath $dump -PathType Leaf)) { throw 'Missing backup' }
+Get-FileHash -Algorithm SHA256 -LiteralPath $dump
+pg_restore --list $dump
+if ($LASTEXITCODE -ne 0) { throw 'Invalid archive' }
+
+$cluster = Join-Path $env:LOCALAPPDATA ('PlannerRestore-' + [guid]::NewGuid())
+$port = '55439'
+initdb -D $cluster -U postgres -W -A scram-sha-256 -E UTF8
+if ($LASTEXITCODE -ne 0) { throw 'Initialization failed' }
+pg_ctl -D $cluster -l (Join-Path $cluster 'restore.log') -o "-h 127.0.0.1 -p $port" -w start
+if ($LASTEXITCODE -ne 0) { throw 'Local cluster did not start' }
+$localArgs = @('-h','127.0.0.1','-p',$port,'-U','postgres','-d','postgres')
+psql @localArgs -X -v ON_ERROR_STOP=1 -c 'select current_database(), inet_server_addr(), inet_server_port(), current_user;'
+```
+
+**Verify the address is `127.0.0.1` and the port matches the cluster you just started.** Provision the roles referenced by the source archive as local placeholders. Typical names are shown below. Match additional grantees if present. For a public import, confirm the dependency file exists before proceeding.
+
+```powershell
+psql @localArgs -X -v ON_ERROR_STOP=1 -c 'create role anon nologin; create role authenticated nologin; create role service_role nologin; create role day_planner_app nologin noinherit; create role day_planner_v2 nologin noinherit;'
+if ($LASTEXITCODE -ne 0) { throw 'Source role setup failed' }
+if (Test-Path -LiteralPath $dependency) {
+    psql @localArgs -X -v ON_ERROR_STOP=1 -f $dependency
+    if ($LASTEXITCODE -ne 0) { throw 'Restore dependency failed' }
+}
+pg_restore @localArgs --exit-on-error --single-transaction $dump
+if ($LASTEXITCODE -ne 0) { throw 'Restore failed. Keep production closed.' }
+psql @localArgs -X
+```
+
+At the local `psql` prompt, repeat the original count query with the source schema. Compare representative IDs, dates, notes and links against the baseline. For a version 2 archive, compare all accounts, subjects and state as well. Type `\q` to exit. Stop the **local** cluster even if the drill failed.
+
+```powershell
+pg_ctl -D $cluster -m fast -w stop
+```
+
+Keep the original archive and its checksum protected. The local copy contains real private data. Securely retire the temporary copy after the drill according to your backup policy. If the restore or comparison fails, stop. Diagnose on a new isolated target. Never use `--clean` on the live database.
+
+## 7. Reconcile the migrated data
+
+Run the following read-only SQL in the **intended Supabase project** before opening access. For a single-user upgrade expect one account, one state row, five editable subjects and the four original collection counts. For `fresh` expect zero throughout. For a v2 update compare with the pre-update counts instead.
+
+```sql
+select schema_version, source, maintenance, signup_enabled,
+       exists (select from day_planner.users u
+               where u.id=d.imported_owner and u.username='admin') as owner_matches
+from day_planner.deployment d;
+
+select 'users' as collection, count(*) as rows from day_planner.users
+union all select 'state', count(*) from day_planner.state
+union all select 'subjects', count(*) from day_planner.subjects
+union all select 'tasks', count(*) from day_planner.tasks
+union all select 'books', count(*) from day_planner.books
+union all select 'chapters', count(*) from day_planner.chapters
+union all select 'notes', count(*) from day_planner.notes;
+
+select field, count(*) from day_planner.unresolved_links group by field;
+```
+
+For a legacy import, `owner_matches` must be true. Run this additional query **before any other account exists**. Expect zero.
+
+```sql
+select count(*) as unexpected_owners
+from (
+  select user_id from day_planner.subjects
+  union all select user_id from day_planner.tasks
+  union all select user_id from day_planner.books
+  union all select user_id from day_planner.chapters
+  union all select user_id from day_planner.notes
+  union all select user_id from day_planner.state
+) r cross join day_planner.deployment d
+where r.user_id is distinct from d.imported_owner;
+```
+
+An archived link may be a missing or mismatched book or chapter, an older display label, or a previously archived value. Review each exception privately against the backup. Do not map unknown IDs by guessing. Stop on unexplained differences. The runner compares full records in the transaction, including microsecond timestamps.
+
+## 8. Issue the runtime credentials
+
+For a new install or migration, confirm schema 3 and maintenance first. In the correct project's private SQL Editor as `postgres`, execute the **entire** [rotation script](database/rotate-login.sql) once. Alternatively execute the file in a trusted owner `psql` session. Capture the returned `one_time_password` into your password manager. It enables login for `day_planner_v2`. Rotation clears all app sessions and reset grants. It leaves planner passwords unchanged. If the result was lost, repeat only in maintenance and use the latest value. Existing pooled connections can persist. Drain them when retiring a credential.
+
+For an already functioning v3 installation, reuse its credentials unless deliberately rotating. Avoid changing session secrets on every deployment.
+
+Open **window B**, a new private runtime terminal, with no owner variables. Generate the session secret once.
 
 ```powershell
 npm.cmd run auth:generate
 ```
 
-The command prints two values and does not edit files. Save both. Do not share the terminal output.
+Save only the value after the equals sign. This creates a signing key for the server, independent of user passwords. In Supabase **Connect**, select the shared **transaction pooler**, copy the actual host and project reference, and change the role and password components to the newly issued ones.
 
-| Item | Where to use it |
+```text
+postgresql://day_planner_v2.<project-ref>:<one_time_password>@<pooler-host>:6543/postgres
+```
+
+Use this URL only on trusted servers. A password generated by the SQL script is already hexadecimal. No query parameters are accepted. If a custom runtime CA is necessary, supply the trusted PEM **content** for the pooler. A path on your computer is unusable by a Vercel function.
+
+### Check the runtime privately
+
+For production checks, use temporary process variables in window B. Define `Read-PlannerPrivateValue` again using just the function from step 2. Running the script directly avoids loading an old `.env.local`.
+
+```powershell
+$env:PLANNER_DATABASE_URL = Read-PlannerPrivateValue 'Restricted runtime URL'
+$env:PLANNER_SESSION_SECRET = Read-PlannerPrivateValue 'Session secret'
+$env:PLANNER_MAINTENANCE = '1'
+$env:PLANNER_SIGNUP_ENABLED = '0'
+# Only if required, using the correct local CA file for this host
+# $env:PLANNER_DATABASE_CA = Get-Content -LiteralPath 'C:\private\pooler-ca.pem' -Raw
+node scripts/check-config.mjs
+if ($LASTEXITCODE -ne 0) { throw 'Runtime settings rejected' }
+node scripts/check-config.mjs --online
+if ($LASTEXITCODE -ne 0) { throw 'Database checks failed' }
+```
+
+The offline command validates configuration and URL shape. The online command checks the installed version, role, switches, privileges, forced row policies, triggers and absence of an ambient session in a read-only transaction. Require **PASS** on every check. The script cannot attest to what a Vercel deployment actually loaded.
+
+## 9. Configure Vercel
+
+1. Open **Vercel → existing project → Settings**. For a fresh project, import the GitHub repository, select Next.js with the repository root, and configure production settings before enabling access. Use [Node.js 24.x](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions), the lockfile and the default Next.js build. No static export, migration, backup or integration suite belongs in a Vercel build.
+2. In **Environment Variables** set the five runtime entries below for **Production** only. Use separate credentials and a different database for previews, or leave private preview features unconfigured. Remove obsolete runtime `PLANNER_PASSWORD_HASH` only after preserving it privately. Remove old public planner/Supabase settings. Do not copy any migration variables to Vercel.
+3. Keep deployment access restricted. Publish the reviewed commit including the Phase 9 fixes. Select **Deployments**, verify the exact commit and wait for **Ready**. Check build and function logs for failures without printing request bodies, secrets or private records. Confirm which deployment is **Current** and which domains point to it.
+4. Rebuild or redeploy with the intended variables after every environment change. Old immutable builds can retain prior settings. Keep old URLs restricted and drain old clients. Promotion alone does not disable the previous deployment. See [environment variables](https://vercel.com/docs/environment-variables), [promotion](https://vercel.com/docs/deployments/promoting-a-deployment) and [protection scope](https://vercel.com/docs/deployment-protection).
+
+| Production variable | Initial value |
 | --- | --- |
-| Username `admin` | Sign-in screen |
-| Random plain password on its own line | Password manager and sign-in screen |
-| Value following `PLANNER_PASSWORD_HASH=`, beginning with `v1.` | Local server and Vercel Production |
-| Full PostgreSQL URL from step 4 | Local server and Vercel Production |
-| Supabase project owner password | Private database administration only |
+| `PLANNER_DATABASE_URL` | Restricted transaction pooler URL from step 8 |
+| `PLANNER_SESSION_SECRET` | Private signing secret |
+| `PLANNER_MAINTENANCE` | `1` |
+| `PLANNER_SIGNUP_ENABLED` | `0` |
+| `PLANNER_DATABASE_CA` | Optional PEM string with literal `\n` separators, otherwise omit |
 
-**Which password goes in the login box?** Use lowercase `admin` and the plain password printed on the line above the verifier. The script prints the verifier as `PLANNER_PASSWORD_HASH=v1.…`. In `.env.local` keep that entire assignment exactly once. In Vercel's **Value** box paste only the part starting with `v1.`, including both dots and the complete value. Neither the verifier nor the SQL-generated role password will sign you in.
+Visit the intended production domain while authorized. Confirm the homepage and demo work and account access stays closed. A redirect from a generated deployment URL to Vercel sign-in verifies deployment protection only. A successful build and public HTML do not verify the live database.
 
-Use the same verifier on each trusted server for this planner. Generating a pair prints values to your terminal. You configure the server in the next step.
+## 10. Open access in order
 
-## 6. Configure the local server
+Two independent gates must agree. Window A changes the database. Window B checks with the same runtime values you set on Vercel. Updating window B has no effect on Vercel.
 
-Create `.env.local` beside `package.json` from the blank [.env.example](.env.example) template. Choose the commands for your terminal. These commands preserve a local file if one is present.
+| Stage | Database command in A | Runtime maintenance / signup in B and Vercel |
+| --- | --- | --- |
+| Closed | `npm.cmd run db:migrate -- --maintenance` | `1` / `0` |
+| Existing accounts | `npm.cmd run db:migrate -- --owner-access` | `0` / `0` |
+| Registration open | `npm.cmd run db:migrate -- --enable-signup` | `0` / `1` |
 
-**Windows PowerShell**
+1. After successful reconciliation, run the **existing accounts** command in A. Run `npm.cmd run db:migrate -- --status` and check the UUID, version and flags. In B set `$env:PLANNER_MAINTENANCE = '0'`, keep signup at `0` and run `node scripts/check-config.mjs --online`. Set the matching values in Vercel and deploy again. The command allows **all existing accounts**. Use deployment protection for a private owner check.
+2. **Migrated owner** — sign in with `admin` and your original planner password. Check the previous week, a few dated tasks, notes, books, chapters, backlogs and historical progress. Verify imported subjects can be customized. In Settings choose **Set up recovery codes**, confirm your password and store all five codes privately. This is a new write. Preserve it during any later recovery.
+3. **Fresh installation** — no account exists yet. With deployment access still restricted, complete step 4 and register the first account with a non-reserved username. Save the codes, log in and create a subject and task. If you want an invitation-only period, close registration again with the existing-accounts command and the matching runtime settings. There is no built-in invitation flow or privileged planner administrator.
+4. **When ready to register users**, ensure the only active runtime is the reviewed build. Run the registration-open command in A, check status, set `$env:PLANNER_SIGNUP_ENABLED = '1'` in B and repeat the online check. Set Production to `0/1` and redeploy. Verify the target commit and production domain again. Keep protection in place until the short smoke check below passes.
+5. **Smoke check** — use two separate browser profiles with controlled accounts. Confirm a new planner is empty. Add a temporary subject, note and task in one and verify the other remains unchanged. Log in on a second device as the same test account and check saved edits propagate. Test recovery with a disposable account only. Confirm sign-out and permanent deletion affect only that test account. Never use a real owner's last code for a test.
+6. Remove temporary access restrictions only for the intended public domain. Confirm public homepage, demo, signup and login in a signed-out browser. Keep previews isolated. Monitor 401, 429 and 503 rates, connection saturation, function failures and unexpected count changes. Retire the old runtime credential and any historically exposed keys after securing the rollback path. Close the private terminal windows and clear clipboard history.
+
+**To pause signup later**, run `--owner-access` while already open, then match the runtime flags and redeploy. To freeze all writes, use `--maintenance`. Do not use `--owner-access` during an incident that requires a full freeze.
+
+## Rollback and incident response
+
+**Stop access first.** Block external traffic, disable signup and drain older instances. If schema 3 is installed, use `--maintenance` and confirm its result. If that fails, keep access blocked at the hosting layer. Save the current database state separately before any repair. Record the exact release and timestamps without user content.
+
+- **Interrupted or failed migration.** Check `--status` first. If the original source remains, inspect the cause and verify the original counts before retrying. An uncommitted installation rolls back transactionally. A network failure during commit can leave a completed install even if the terminal shows an error. Never infer success or failure from the presence of a dump.
+- **Committed, no new writes.** Prefer fixing the compatible build under maintenance. If reverting is essential, restore the verified pre-upgrade archive to a separate clean target with matching roles, dependencies and permissions. Reconcile it against the frozen baseline. Pair it with the matching previous release, credentials, certificate and network restrictions. Validate that pair privately before moving traffic. Keep the migrated database intact. Do not restore a legacy public-header implementation to public service.
+- **Any new write, account, recovery code or password change.** Keep the service closed. Preserve all newer records and credential changes. Repair forward on schema 3 or reconcile isolated copies before switching. A stale restore could undo revocations or erase a new user's data. Do not point old single-user code at this database. A Vercel rollback only changes which application serves requests.
+- **Possible disclosure.** Close access, restrict old deployments and revoke affected credentials. Rotate the runtime password under maintenance and replace any compromised signing secret. Drain existing connections and redeploy with matching settings before reopening. Investigate privately and preserve audit evidence.
+
+## Local development
+
+For the public demo alone, run `npm.cmd run dev` from a clean checkout. For accounts, start a **dedicated disposable** local PostgreSQL 15+ cluster with password authentication, listening on loopback. Use database `postgres` and this URL shape in the owner shell.
+
+```text
+postgresql://postgres:<encoded-password>@127.0.0.1:<port>/postgres
+```
+
+Follow the fresh path, run the whole rotation script locally, then run `--owner-access` followed by `--enable-signup` with the local installation UUID. In a separate shell use a new local session secret. Only create `.env.local` if it does not already exist.
 
 ```powershell
 if (-not (Test-Path -LiteralPath '.env.local')) {
     Copy-Item -LiteralPath '.env.example' -Destination '.env.local'
 }
-notepad.exe .env.local
 ```
 
-**Windows Command Prompt**
-
-```bat
-if not exist .env.local copy .env.example .env.local
-notepad.exe .env.local
-```
-
-**macOS or Linux**
-
-```sh
-cp -n .env.example .env.local
-```
-
-Open `.env.local` in your preferred text editor.
-
-### Fill in the settings
-
-Edit the two required settings in `.env.local`. Replace the entire example values below with your own. Keep one entry per name. Save and close the editor. Check that Windows did not append `.txt`.
-
-```dotenv
-PLANNER_DATABASE_URL=postgresql://day_planner_app.<PROJECT_REF>:<ROLE_PASSWORD>@<POOLER_HOST>:6543/postgres
-PLANNER_PASSWORD_HASH=<FULL_VERIFIER_FROM_STEP_5>
-```
-
-Keep `.env.example` blank. Never add `NEXT_PUBLIC_` to these names. The app needs no Supabase API key, service-role key or JWT signing secret. Keep secrets out of source files, chat, screenshots, Git and build logs.
-
-### Check the configuration
-
-Run each check and wait for it to finish.
-
-```powershell
-npm.cmd run config:check
-npm.cmd run config:check -- --online
-```
-
-**Checkpoint** — The first command checks the verifier, public variable names and URL format. The second also verifies the restricted role, session permissions, limited privileges, sync state and triggers using read-only SQL. Every check should say `PASS`. Compare the four printed counts with the [table check](#verify-the-tables) in step 3. If any check fails, use the troubleshooting table below before proceeding.
-
-A successful online run includes these labels followed by the four table counts. Formatting checks alone cannot verify the password, database or certificate.
-
-```text
-PASS Login verifier
-PASS No public planner credentials
-PASS Restricted database URL
-PASS app_role
-PASS sessions
-PASS limited
-PASS sync_state
-PASS triggers
-```
-
-If both checks already pass, keep your settings and go to [Start locally](#start-locally).
-
-### Certificate setup
-
-**Symptom** — `npm.cmd run config:check` passes, but `npm.cmd run config:check -- --online` reports `SELF_SIGNED_CERT_IN_CHAIN`. The driver could not establish trust in the server certificate. This error alone does not indicate whether the password is correct.
-
-1. Open **Database → Settings → SSL Configuration** in the correct Supabase project. Choose **Download certificate** for the server root. Use the [trusted dashboard download](https://supabase.com/docs/guides/database/connecting-to-postgres). Never copy a certificate from an unverified connection.
-2. Open the downloaded file in a text editor. A PEM certificate begins with `-----BEGIN CERTIFICATE-----` and ends with `-----END CERTIFICATE-----`. Keep both markers and all lines. If these markers are missing, verify that you have the right file and format.
-3. In `.env.local` add the line `PLANNER_DATABASE_CA=` and paste the full PEM between double quotes after the equals sign. The opening quote goes just before the first dash and the closing quote just after the final dash. Use the real contents in place of the sample below. Replace an existing setting instead of adding a duplicate.
-
-```dotenv
-PLANNER_DATABASE_CA="-----BEGIN CERTIFICATE-----
-<ALL_LINES_FROM_THE_DOWNLOADED_PUBLIC_ROOT>
------END CERTIFICATE-----"
-```
-
-4. If you prefer one line, replace each line break within the certificate with the two characters `\n`. Both formats are supported by the [connection code](src/lib/supabase-server.js). Use the certificate contents, never a file path.
-5. Save the file and rerun `npm.cmd run config:check -- --online`. Save the same certificate value for step 7 if you plan to use Vercel.
-6. If verification still fails, check the pooler hostname, system clock and certificate source. A network proxy can alter the chain. Consult your network administrator before trusting additional roots. Keep TLS verification enabled. Do not append SSL query parameters to this URL.
-
-### Start locally
-
-1. Start the app on your computer.
-
-```powershell
-npm.cmd run dev -- --hostname 127.0.0.1
-```
-
-2. Open [http://127.0.0.1:3000](http://127.0.0.1:3000) or the local port shown in the terminal. Sign in as `admin`. Open **Quick notes**, save a sample note and refresh the page. Confirm the note is still there. Leave the terminal open while using the local app. **Ctrl+C** stops the local server. Restart it after changing `.env.local`.
-
-**Local setup is complete.** For local use, start the server with the command above whenever you need it. To open the planner from anywhere, continue to step 7.
-
-**Shared data** — Servers that use the same database URL share edits and deletions. Only run trusted code with these credentials. Use a separate database for experiments and untrusted previews.
-
-## 7. Host the planner on Vercel
-
-This step is optional. The app needs a Node.js server for its API routes. Vercel can run the Next.js app directly from a GitHub repository.
-
-### Prepare the repository in GitHub Desktop
-
-1. Confirm the repository and branch in GitHub Desktop. Use **Repository → View on GitHub** to check that the intended code is available to your GitHub account.
-2. If the code is on GitHub and you have no changes to publish, continue to the import. Otherwise, open **Changes** and [review the diff](https://docs.github.com/en/desktop/making-changes-in-a-branch/committing-and-reviewing-changes-to-your-project-in-github-desktop). Keep the source, lockfile, assets, tests, SQL and documentation. The only environment file that belongs in Git is `.env.example`. If `.env.local`, backups, `node_modules`, `.next` or `.vercel` appear, stop and check the ignore rules.
-3. For changes you intend to share, enter a summary, commit to the appropriate branch and choose **Push origin**. Follow any branch protection rules. For an authorized local repository without a remote, use **Publish repository** and review the visibility before publishing.
-
-### Import the project
-
-1. Sign in to the [Vercel dashboard](https://vercel.com/dashboard). Choose **Add New → Project** and connect GitHub.
-2. Grant access to the intended repository and choose **Import**. Check the repository and production branch.
-3. Choose **Next.js** and the root folder containing `package.json`. Use Node.js **24.x** and the default install, build and output settings. Keep SQL scripts and password generation out of the build command.
-4. Open **Environment Variables** in the configuration screen before clicking **Deploy**.
-
-### Vercel settings
-
-Use the values that passed the local online check. Add each **Name** and **Value** separately. Omit the variable name, equals sign and surrounding quotes from the Value field.
-
-| Name | What to paste into Value | Required |
-| --- | --- | --- |
-| `PLANNER_DATABASE_URL` | Full transaction pooler URL for `day_planner_app` from [step 4](#build-the-database-url) | Yes |
-| `PLANNER_PASSWORD_HASH` | Entire verifier starting with `v1.` from [step 5](#5-prepare-the-planner-login) | Yes |
-| `PLANNER_DATABASE_CA` | The public root PEM with both markers and the same line breaks or literal `\n` separators used locally | Only when needed for [certificate verification](#certificate-setup) |
-
-- Scope live credentials to **Production**. Keep preview environments isolated from production data. Use [sensitive environment variables](https://vercel.com/docs/environment-variables/sensitive-environment-variables) for the database URL and login verifier. Store your own secure copy.
-- Leave **Enable access to System Environment Variables** checked. [Vercel supplies `VERCEL=1`](https://vercel.com/docs/environment-variables/system-environment-variables) for the app's login limits and database URL checks.
-- Keep the plain planner password and database owner password out of the form. All planner settings are server-only. Never prefix them with `NEXT_PUBLIC_`.
-
-### Open the hosted planner
-
-1. Review the configuration, choose **Deploy** and wait for **Ready**.
-2. Open the production HTTPS domain from the project overview and bookmark it.
-3. Sign in with `admin` and the plain planner password. Open **Quick notes**. The sample note from step 6 should be visible.
-
-## 8. Check sync across devices
-
-1. Leave the local planner open. In another browser tab open the stable Vercel HTTPS address. Open that same HTTPS address on your phone. The loopback address `127.0.0.1` on a phone refers to the phone itself.
-2. Sign in separately in each browser with `admin` and the plain planner password. The phone needs no database credentials, development tools or local network connection to your laptop.
-3. Open **Quick notes** in each copy. Find the sample note from step 6. In the local tab, change its text to `Sync check Monday 10 AM` and save.
-4. Bring the hosted tab and phone app to the foreground. Wait up to one 15-second check plus network time, or switch away and back. The updated text should appear in both. Unsaved text stays in its editor.
-5. Edit the test note on the phone and save. Confirm the laptop sees the edit. Delete only that note in the hosted tab and confirm it disappears from the other two.
-6. Stop the local server with **Ctrl+C**. Refresh the phone over mobile data. If your records are still there, you have confirmed the phone can reach the production app independently. Bookmark the stable domain.
-
-**What stays local** — The selected week, Library search, book filter and unsubmitted drafts can differ. The desktop sidebar starts collapsed on every load. Compare the same week and time zone. A backgrounded phone can pause polling. If another device changes the record you are editing, copy the draft before closing and review the latest record before reapplying your changes.
-
-### Everyday use
-
-Save tasks, books, chapters and notes in the app. Supabase stores the changes. No GitHub action is required. On any device, open the production address and sign in. Sessions expire after 15 idle minutes or 12 hours total. Logging out on one device leaves independent sessions active.
-
-**Upgrading an existing installation** · This session update uses the existing schema. Deploy the updated client and server together on each host. Previous cookie-only sessions require a fresh sign-in. Keep HTTPS enabled and allow the `X-Planner-Session` request header and `PATCH /api/session` through any reverse proxy. Redact this header and cookies from logs.
-
-Check that refresh keeps the same tab open, a fresh tab asks for sign-in, and Back after logout leaves the planner locked. Signing in again in the same browser replaces the previous tab’s session.
+Edit it privately. Use `postgresql://day_planner_v2:<new-password>@127.0.0.1:<port>/postgres`, the local secret and flags `0/1`. Run `npm.cmd run config:check` and confirm the target is local **before** `npm.cmd run config:check -- --online`. Then run `npm.cmd run dev` and open [localhost:3000](http://localhost:3000). Hosted Vercel runtimes reject loopback database URLs.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 | --- | --- |
-| `FAIL Login verifier` | Copy the entire `v1.…` value after the equals sign. Verify the file name and restart the local server. |
-| `FAIL Restricted database URL` | Check `day_planner_app.<PROJECT_REF>`, the shared pooler host, `6543/postgres`, and no trailing query string or brackets. |
-| Format checks pass and the online check fails | Check the Supabase project is running, the exact pooler host and region, role password, schema and network restrictions. The database owner password is a different credential. |
-| `SELF_SIGNED_CERT_IN_CHAIN` | Follow [Certificate setup](#certificate-setup). Use the PEM value on each server that needs it and keep TLS verification enabled. |
-| `FAIL triggers`, `limited` or `sync_state` | Stop and confirm the schema and role match this version. Avoid granting the app an owner role. |
-| Local works, Vercel fails | Check the project, source commit, Production scope and all secret names. Inspect Vercel Runtime Logs privately. |
-| Login rejected or rate limited | Use lowercase `admin` and the plain password paired with the configured verifier. Wait one minute after repeated failures. |
-| Tables appear empty or data differs | Stop edits. Compare owner counts from step 3, local online counts, project references and the production domain. Check the selected week and network connection. For books, clear the Library search and select All books. |
+| Homepage works, login returns unavailable | Confirm the deployed commit, version 3, both maintenance flags, role password, session secret and verified TLS. Check deployment logs privately. |
+| Registration closed | Both signup flags must be `1` and both maintenance flags `0`. Opening the database does not change the deployed environment. |
+| `Wrong installation` or unexpected `fresh` | Compare the project reference and status UUID. Never substitute a UUID from another project or initialize over a mismatch. |
+| Partial schema, unexpected policy, trigger or unmapped subject | Preserve the original source and backup. Compare schema and historical labels offline. Do not weaken guards or remove rows to force a pass. |
+| Backup tool failure | Check PATH, client version, owner access, CA chain, free space, write permissions and the external backup folder. Confirm the dump fits the runner's four-minute subprocess timeout. |
+| Privilege or policy audit fails | Keep access closed. Inspect runtime role membership, role flags, schema usage, function grants, column grants and forced owner policies. Do not substitute a privileged URL. |
+| Old password fails | Confirm `admin`, the chosen project and original verifier. Check login limits. A new session secret cannot restore a missing verifier. Avoid repeated imports. |
+| Code response lost | If you know the current password, sign in and replace codes in Settings. After a reset, try the new password first. An already verified code cannot be reused. |
+| Another tab signed out | A new login can replace the shared browser cookie. Use separate browser profiles for simultaneous accounts. |
+| Changes conflict or appear stale | Wait for sync, return focus to the tab and review the current record before retrying. Save unfinished text privately before a reload. |
 
-### Forgotten passwords
-
-| What is missing? | Recovery |
-| --- | --- |
-| Plain planner password or verifier | Check your password manager. The verifier is one-way. If necessary, generate a new pair with `npm.cmd run auth:generate`. Save the plain password and configure the matching `PLANNER_PASSWORD_HASH` on each server. A server using the new verifier rejects sessions created with the previous one. Planner records and the database password are unchanged. |
-| Database role password | Check your password manager or the trusted local `.env.local`. If recovery is impossible, follow [step 4](#4-connect-with-the-restricted-database-role) to issue a password and rebuild `PLANNER_DATABASE_URL`. This revokes planner sessions. The plain admin password stays the same. |
-| Certificate file | Download the public root from the Supabase project. Follow [Certificate setup](#certificate-setup). |
-
-Restart the local server after editing `.env.local`. For hosted settings, see [Vercel’s environment variable documentation](https://vercel.com/docs/environment-variables). Verify sign-in on each server after password recovery.
-
-### Final checklist for hosted access
-
-- [ ] Local format and online checks pass. The four table counts are as expected.
-- [ ] Seven runtime tables show RLS and the restricted role policy.
-- [ ] The local and hosted apps accept the same planner login.
-- [ ] Vercel Production uses the reviewed commit and intended secrets. No private values appear in Git.
-- [ ] The phone can read and update a test note, then reload with the laptop off.
-- [ ] The sample note is deleted and credentials are saved privately.
-
-For help, share only the step number, failed check label and redacted error code. Never share your full URL, verifier, password, cookies or SQL result containing a generated password.
+[Project tour](README.md) · [Security and test evidence](REPORT.md) · [UI review](UI_REPORT.md) · [Implementation history](IMPLEMENTATION_PLAN.md)

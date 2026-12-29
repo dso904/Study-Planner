@@ -1,15 +1,20 @@
 export const SCHEMA_VERSION = 3;
 export const RUNTIME_ROLE = 'day_planner_v2';
 
+// Return only fixed labels. Settings and connection strings must stay private.
+export function configurationIssue(env = process.env) {
+    if (!/^[a-f0-9]{64}$/.test(env.PLANNER_SESSION_SECRET ?? '')) return 'INVALID_SESSION_SECRET';
+    if (!['0', '1'].includes(env.PLANNER_MAINTENANCE)) return 'INVALID_MAINTENANCE_FLAG';
+    if (!['0', '1'].includes(env.PLANNER_SIGNUP_ENABLED)) return 'INVALID_SIGNUP_FLAG';
+    if (env.PLANNER_MAINTENANCE === '1' && env.PLANNER_SIGNUP_ENABLED === '1') return 'CONFLICTING_FLAGS';
+    if (env.PLANNER_MIGRATION_URL) return 'OWNER_URL_IN_RUNTIME';
+    if (Object.keys(env).some(name => name.startsWith('NEXT_PUBLIC_PLANNER_') ||
+        name.startsWith('NEXT_PUBLIC_SUPABASE_'))) return 'PUBLIC_DATABASE_OR_PLANNER_VARIABLE';
+    return null;
+}
+
 export function runtimeConfig(env = process.env) {
-    if (!/^[a-f0-9]{64}$/.test(env.PLANNER_SESSION_SECRET ?? '') ||
-        !['0', '1'].includes(env.PLANNER_MAINTENANCE) ||
-        !['0', '1'].includes(env.PLANNER_SIGNUP_ENABLED) ||
-        (env.PLANNER_MAINTENANCE === '1' && env.PLANNER_SIGNUP_ENABLED === '1') ||
-        env.PLANNER_MIGRATION_URL || Object.keys(env).some(name =>
-            name.startsWith('NEXT_PUBLIC_PLANNER_') || name.startsWith('NEXT_PUBLIC_SUPABASE_'))) {
-        throw new Error('Invalid server configuration');
-    }
+    if (configurationIssue(env)) throw new Error('Invalid server configuration');
     return {
         maintenance: env.PLANNER_MAINTENANCE === '1',
         signup: env.PLANNER_SIGNUP_ENABLED === '1',

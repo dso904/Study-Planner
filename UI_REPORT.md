@@ -1,74 +1,68 @@
-# Day Planner UI and performance review
+# Day Planner interface and browser review
 
-27 December 2026 · Local production build
+**29 December 2026** · [Product tour](README.md) · [Security and deployment evidence](REPORT.md) · [Owner checklist](DEPLOYMENT.md)
 
-[Weekly planner](docs/previews/planner.jpg) · [Phone](docs/previews/phone.jpg) · [Editor](docs/previews/editor.jpg) · [Dashboard](docs/previews/dashboard.jpg) · [Subjects](docs/previews/subjects.jpg) · [Subjects on a phone](docs/previews/subjects-phone.jpg) · [Library](docs/previews/library.jpg) · [Backlogs](docs/previews/backlogs.jpg) · [Sign-in](docs/previews/login.jpg)
+## From the public demo to a private planner
 
-The screenshots use fictional records. The performance measurements below describe the local production build on 26 December.
+[![The landscape homepage, navigation and first rows of the interactive planner](docs/previews/home.jpg)](docs/previews/home.jpg)
 
-## Assessment
+The homepage explains the study planner above a working sample schedule. The same Week, Day and Agenda concepts carry into the private planner. On narrow screens the demo starts with a day view. A visitor can edit a session, mark work complete, move a missed task to tomorrow and reset the schedule. Sample subjects and times belong only to the demo. The demo needs no account, storage permission or private API.
 
-I reviewed the five pages, login, navigation, status display, task editor, notes, print flow and shared state. My subjective rating of the previous version is **8/10 for visual direction and 4/10 for interaction quality**. The subject colors made a dense week easy to recognize. Constantly moving glows competed with the schedule. Opening a task could feel disconnected from the click, and geometry in the calendar code had drifted from the CSS. A long list of style rules also made it difficult to change one component safely.
-
-The new design keeps the midnight background, violet gradients and familiar subject colors. The strongest contrast goes to the active day, task title and primary action. A static alpine illustration carries the sunset colors into the sign-in page and the streak card. Motion is limited to short transitions with a reduced-motion override.
-
-## What changed
-
-| Area | Behavior |
+| Screen | What to expect |
 | --- | --- |
-| Navigation | The desktop sidebar starts collapsed at sign-in and on reload. Expanding it reveals the page names and study streak. Changing pages keeps the current sidebar position. |
-| Calendar | Week, Day and Agenda show all subjects. One hour height controls the grid and task placement. Earlier hours remain reachable above 6 AM. Overlaps split into lanes. Overnight sessions continue on the next day. Scroll position survives edits. |
-| Interaction | Create from a free hour or press **N**. Navigate focused cells with the arrow keys. Click a task to edit, check it off, or open priority and skip controls. Drag a desktop task onto a free hour to preview a move and confirm or cancel. |
-| Mobile | A weekday strip, single-day calendar, agenda and bottom navigation keep the schedule readable. New task spans the toolbar on narrow phones. |
-| Task editor | Native modal focus and Escape handling, subject-linked book and chapter choices, duration feedback and failed-save handling. The form keeps the draft on a failed write. A stale record requires reopening to review the current version. |
-| Dashboard | Daily and weekly charts respond to touch, hover and keyboard focus. The overview includes weekly completion, streak, subject and category breakdowns, chapters, upcoming tasks and backlogs. Completed hours use scheduled durations. |
-| Subjects | A chapter summary and five equal subject cards fill two rows on wide screens. The grid shifts to two columns or a single stack as space narrows. Long lists scroll inside desktop cards, keeping Add chapter in reach. |
-| Library and Backlogs | Search books and filter covers by subject. Reschedule or complete overdue tasks in bulk. Large backlogs start with 50 items and reveal more on request. Selection applies to displayed rows. |
-| Shared components | Consistent dialogs, quick notes, daily and weekly print previews, login errors, connection status and recovery screen. The date updates across midnight and on tab visibility changes. |
+| [Create account](docs/previews/register.jpg) | Display name, username, password and confirmation. A warning explains the recovery-code requirement before submission. |
+| [Login](docs/previews/login.jpg) | Password visibility control, password-manager fields and a recovery link. A successful login can return to a recognized private route. |
+| [Forgot password](docs/previews/forgot-password.jpg) | One saved code and username, followed by a reset form. Proofs stay out of navigation URLs. |
+| [Settings](docs/previews/settings.jpg) | Profile, code replacement, password change, device sessions and account deletion. Sensitive actions ask for the current password. |
 
-## Schedule PDFs
+The code screen supports copy and download. The user confirms that the codes and username are saved before continuing. No real codes or valid credentials are shown in the gallery. If the screen is closed before saving, log in with the current password and replace the batch in Settings.
 
-The [print dialog](docs/previews/print-preview.jpg) offers three illustrated themes. The [daily plan](docs/previews/daily-plan.pdf) puts time, task details and progress side by side. The [weekly table](docs/previews/weekly-plan.pdf) orders tasks by start time within each day. Both show scheduled duration, task count, high priorities and completions. A session crossing midnight counts once on its starting date. Overlapping sessions contribute their full scheduled durations.
+## Workspace
 
-The designs draw on the time and notes sections in [Smartsheet’s printable daily planner](https://www.smartsheet.com/sites/default/files/2020-05/IC-Printable-Daily-Planner-8590_PDF.pdf) and the color-coded weekday columns in [Texas Tech’s weekly study planner](https://www.depts.ttu.edu/comc/students/success/files/Weekly-Study-Planner-Example.pdf). The landscape illustration is original SVG. The browser prints text and vector artwork directly. Subject names, icons and status labels remain readable without color.
+[![Weekly calendar with a personal set of six subjects](docs/previews/planner.jpg)](docs/previews/planner.jpg)
 
-The preview reflows on phones. The final browser dialog controls paper size, margins and pagination. The print stylesheet requests [exact colors](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/print-color-adjust) and uses [page break rules](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/break-inside) to keep ordinary tasks together. Printer settings can override color and orientation. For a long week, hide task notes and linked materials to reduce the page count.
+A new planner starts empty. The first action can be to create a subject or plan an unassigned task. The calendar keeps its dark layout and compact navigation. Each color is chosen by the person using it. The workspace can lighten an accent for contrast while retaining the saved value.
 
-## Performance evidence
+| View | Interaction |
+| --- | --- |
+| [Subjects](docs/previews/subjects.jpg) | Select a name, color and icon. Add chapters, change their status and reorder subjects. Archive finished courses and restore them later. |
+| [Library](docs/previews/library.jpg) | Filter or search books. The subject stays fixed when editing an existing book. |
+| [Editor](docs/previews/editor.jpg) | Press **N**, choose a time slot or open a task. A drag opens a move draft. Check start and end times and choose related chapters and books. |
+| [Backlogs](docs/previews/backlogs.jpg) | Select unfinished work and mark it done, skip it, move it or delete it. Review interrupted saves after reconnecting. |
+| [Dashboard](docs/previews/dashboard.jpg) | Switch between 14 days and four weeks. Compare subjects, completed categories and upcoming sessions. |
 
-I compared local production builds in headless Chrome using the same 17-task example week at 1440 × 900 and 4× DevTools CPU slowdown. The browser used local API fixtures so server timing did not determine the result. Each sample starts at click dispatch on the empty Monday 6 AM cell and ends at the second animation-frame callback. The editor was verified open and closed with Escape between attempts.
+<p align="center">
+  <img src="docs/previews/phone.jpg" width="32%" alt="Day planner on a narrow phone screen with bottom navigation">
+  &nbsp;&nbsp;
+  <img src="docs/previews/subjects-phone.jpg" width="32%" alt="Chapter progress and subject controls on a phone">
+</p>
 
-| Measurement | Original | Redesigned |
-| --- | ---: | ---: |
-| Five samples in milliseconds | 429, 276, 274, 260, 229 | 202, 87, 87, 87, 83 |
-| Median | 274 ms | **87 ms** |
-| Active animations while idle | 7 | **0** |
-| Chrome main-thread task duration in a 2-second idle sample | 1,976 ms | **3 ms** |
+The mobile planner keeps the selected day beside an Agenda option. The mobile subject list stacks cards. Native dialogs handle focus and Escape. Keyboard users can reach the main content via the skip link and move between calendar slots with arrow keys. The session warning offers **Stay signed in** when renewal is available.
 
-The measured median fell about **68%**. With an additional 5,000 historical tasks, the five samples were 181, 92, 83, 83 and 80 ms, with an 83 ms median. Small variations between runs are expected. The first opening is still the slowest. The larger test measures interaction after loading. It excludes downloading and synchronizing that history over a real network.
+## Printed plans
 
-The work removed continuously animated gradients and borders, scroll-driven React updates, the global page transition, Framer Motion and Recharts. The calendar renders the selected dates, the task menu mounts on demand, and typing in the editor leaves the grid alone. A phone renders 24 time cells instead of 168. The shared illustration is a 179 KB WebP. Styles are divided by responsibility.
+[![Print dialog showing a daily schedule with tasks, chapter names, books and a notes area](docs/previews/print-preview.jpg)](docs/previews/print-preview.jpg)
 
-These are small, controlled samples. They do not measure field Interaction to Next Paint, GPU time, battery consumption or memory pressure on physical 8 GB hardware. Changing records still requires network access. Dense simultaneous events have less room on the grid. Agenda provides the full list. Before judging production responsiveness, test a real low-end device with a typical account, including cold load, long scrolling and saves over mobile data.
+Use **Print schedule** to change date, Day or Week layout, and Sunrise, Lagoon or Lavender colors. Toggle notes, reading materials and writing space. Export using **Print / Save PDF**. Print settings and page breaks can differ across browsers. Review the preview before sharing.
 
-The performance decisions draw on [web.dev guidance on interaction latency](https://web.dev/articles/optimize-inp), [animation rendering costs](https://web.dev/articles/animations-guide) and [Chrome performance profiling](https://developer.chrome.com/docs/devtools/performance/reference).
+[Open the example daily PDF](docs/previews/daily-plan.pdf) · [Open the example weekly PDF](docs/previews/weekly-plan.pdf)
 
-## Verification
+## What was checked
 
-- The 27 December production build, ESLint check and all 43 Node tests passed.
-- Chromium exported the five-task daily example and the compact 20-task weekly example to one page each on both A4 and Letter. The weekly sample with all details enabled took two pages. A 19-task day took three pages. A long note continued through page four, followed by an overnight task. Print dialog checks covered 320–1280 CSS pixels and verified date selection, theme changes, optional content, empty dates and closing the preview.
-- Chromium checks on 27 December used fictional records and local API fixtures. They covered sidebar defaults, page changes, reload, repeat sign-in, Week and Agenda task counts, task editing and Library filtering. Subjects checks covered widths from 320 to 1920 CSS pixels, empty subjects, long lists, a 300-character chapter name, progress updates and chapter creation, editing and deletion.
-- The 26 December build, full ESLint check and 35 Node tests passed after repository cleanup. The full npm audit returned zero known vulnerabilities at the time of the check. An isolated copy of the upload files passed `npm ci` and `npm run check` without any credentials.
-- Browser checks on 26 December covered five pages at 320, 390, 780, 1080 and 1440 CSS pixels, with no horizontal overflow detected in the primary layouts. They exercised task creation after scrolling, editing, completion, priority, skipping, deletion, drag cancel and save, keyboard navigation, notes, print layout, charts, chapter status, book search and backlog actions.
-- Two isolated browser sessions against a temporary PostgreSQL 17 database signed in through the real Next.js routes. The desktop session created a chapter, a book and a linked 11 PM to 1:15 AM task. The phone viewport read and edited the task. The desktop session completed it and showed 2h 15m. Notes and deletion also synchronized after focus refreshes. Quick notes refreshed with the panel open. A simultaneous edit from a second session kept the unsaved draft and showed a conflict. The temporary server was stopped.
-- Browser checks used Chrome on Windows. Native pickers, printing and touch behavior on Safari and Firefox remain unverified. The screenshots and fixture timing runs contain no private planner data.
+| Scope | Evidence |
+| --- | --- |
+| Phase 9 local Chromium | Public demo edits and reset, desktop and phone signup, account locking, new tabs, history navigation, offline logout, idle timeout, recovery, settings, same-account sync between browser contexts, subject and book links, drag, keyboard creation, charts and two PDF layouts |
+| Phase 9 local Firefox and WebKit | Touch interaction with the demo and migrated owner login over local HTTPS |
+| Accessibility | Automated axe WCAG A/AA checks on home, registration, login, subjects and settings found no violations in the tested states. Keyboard and modal interactions, reduced motion, touch, storage denial and widths from 320px were exercised. |
+| Visual review | Compared the planner and print view with the earlier repository previews. Refreshed all gallery screenshots and PDFs from a local production build with fictional data in Phase 10. |
+| Phase 10 public Vercel domain | Clean Chromium demo interaction at 1366px and 390px, three account forms rendered, six private routes redirected to login. No intercepted API calls or page errors in that browser pass. [Verification scope](REPORT.md#vercel-verification) |
 
-## Checking the interface on your devices
+In the final Phase 9 local run, the browser recorded 24 resource entries totaling 514,394 transferred bytes, a 228 ms load event and approximately 0.006 accumulated layout shift without recent input. These measurements came from local TLS and the scripted demo sequence. They are not field measurements or a score for the deployed domain.
 
-The local Chrome checks covered all five pages at desktop and phone widths using sample data. To check your own setup, follow the [device sync walkthrough](DEPLOYMENT.md#8-check-sync-across-devices). Try opening a task, scrolling a full week and saving a note on your phone over mobile data. The [backend report](REPORT.md) explains how the planner handles simultaneous edits.
+Browser emulation does not cover every physical keyboard, phone, screen reader, network or print driver. Before opening registration, check the actual domain on desktop and phone, including password-manager autofill, zoom, long subject labels, a lost connection during editing and the resulting print layout. Use disposable test accounts and keep private data out of screenshots.
 
-## Illustration
+## Visual assets
 
-Built-in image generation was used for the [static landscape](public/twilight.webp), encoded as a 1536 × 1024 WebP. The final prompt was
+[Day Planner banner](docs/day-planner.svg) · [Original twilight illustration](public/twilight.webp) · [Preview directory](docs/previews)
 
-> An original premium editorial digital landscape illustration wallpaper for a calm, modern study app. Horizontal 3:2 artwork, full bleed, cinematic composition. A small cozy A-frame cabin glowing with warm golden light on a rocky overlook on the RIGHT lower third surrounded by near-black indigo pine silhouettes, looking over a tranquil reflective winding alpine lake disappearing between layers of jagged blue-violet mountains in a misty valley. The distant horizon glows peach pink, magenta lavender fading to a saturated rich violet then dark midnight indigo starry sky at the top. A single delicate luminous ivory crescent moon in the upper right above the cabin, two diagonal fine shooting stars, many tiny scattered delicate stars. The bottom quarter fades to almost black navy silhouettes. Very intentional clean layered shapes, painterly anime background like a screen printed travel poster with a light fine grain and sharp edges, nuanced atmospheric perspective, lush colors and warm/cool contrasts. Gorgeous, elegant and inspiring, legible even in a small crop. No people. Absolutely no text or typography, no graphic borders, no user interface, no icons, no logo.
+The original generated twilight landscape remains the backdrop for the public and account pages. Inter is served from the project's bundled font package. The screenshots use fictional courses and a temporary local account. The desktop previews use a 1440 × 950 viewport, and the phone previews use 390 × 844. The two PDFs were printed from Chromium with print backgrounds and the app's CSS page sizing.

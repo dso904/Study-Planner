@@ -1,5 +1,8 @@
--- Run privately as the installation owner after migration. This changes the
--- runtime role password and invalidates all sessions, never account passwords.
+-- Follow DEPLOYMENT.md after checking schema 3 and maintenance. Execute this
+-- whole file once as postgres. Save one_time_password privately before closing.
+-- Do not include the result in logs, screenshots or support requests.
+-- This changes the runtime role password and invalidates all sessions.
+-- Planner account passwords stay unchanged.
 -- Existing database connections may persist until disconnected.
 begin;
 set local lock_timeout = '5s';

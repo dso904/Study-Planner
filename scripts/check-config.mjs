@@ -50,6 +50,13 @@ async function inspect(options, config) {
     }
 }
 
+if (process.argv.includes('--help')) {
+    console.log(`npm run config:check checks the private runtime environment and URL locally.
+Add -- --online for read-only inspection of the configured database and deployment switches.
+The npm command loads .env.local when present. Never use the migration owner shell.`);
+    process.exit(0);
+}
+
 try {
     const config = runtimeConfig();
     check('Private runtime settings', true);

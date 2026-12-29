@@ -27,6 +27,11 @@ export function connectionOptions(value) {
 
 let pool;
 
+// Keep the driver error intact for transaction callers, but let the login
+// handler identify the failed operation without logging the error object.
+const failureStages = new WeakMap();
+export const databaseFailureStage = error => failureStages.get(error);
+
 function runtimePool() {
     if (pool) return pool;
     const options = connectionOptions(process.env.PLANNER_DATABASE_URL);
@@ -38,16 +43,26 @@ function runtimePool() {
 // Never expose an unchecked pool. The transaction API keeps the same pg
 // client through the deployment check, identity binding and protected work.
 async function transaction(work, options) {
-    const client = await runtimePool().connect();
+    let stage = 'database-url';
+    let client;
     let discard = false;
     try {
+        const pool = runtimePool();
+        stage = 'database-connect';
+        client = await pool.connect();
+        stage = 'transaction-start';
         await client.query('begin');
         await client.query("set local statement_timeout = '10s'; set local lock_timeout = '5s'; set local idle_in_transaction_session_timeout = '15s'");
+        stage = 'deployment-check';
         await requireAvailable(client, options);
+        stage = 'query';
         const result = await work(client);
+        stage = 'commit';
         await client.query('commit');
         return result;
     } catch (error) {
+        if (error instanceof Error) failureStages.set(error, stage);
+        if (!client) throw error;
         try {
             await client.query('rollback');
         } catch {
@@ -55,7 +70,7 @@ async function transaction(work, options) {
         }
         throw error;
     } finally {
-        client.release(discard);
+        client?.release(discard);
     }
 }
 

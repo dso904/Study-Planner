@@ -1,268 +1,105 @@
-<h1 align="center">
-  <img src="docs/day-planner.svg" width="100%" alt="Day Planner — A study week in five colors">
-</h1>
+<h1 align="center"><img src="docs/day-planner.svg" alt="Day Planner • Your subjects. Your study week." width="100%"></h1>
 
 <p align="center">
-  <strong>Plan a study session on your laptop. Pick it up on your phone. See where your week went.</strong>
-</p>
-<p align="center">
-  <a href="DEPLOYMENT.md"><strong>Set up your planner</strong></a> &nbsp; · &nbsp;
-  <a href="#plan-your-first-week">Take a tour</a> &nbsp; · &nbsp;
-  <a href="#how-devices-stay-in-sync">How sync works</a> &nbsp; · &nbsp;
-  <a href="#setup-questions">Setup questions</a> &nbsp; · &nbsp;
-  <a href="DEPLOYMENT.md#troubleshooting">Troubleshooting</a>
+  <a href="#try-a-week">Try a week</a> ·
+  <a href="#your-first-planner">Your first planner</a> ·
+  <a href="#account-recovery">Account recovery</a> ·
+  <a href="DEPLOYMENT.md">Install or migrate</a> ·
+  <a href="REPORT.md">Verification</a>
 </p>
 
-[![A Monday-to-Sunday timetable with color-coded tasks, completion circles and compact navigation](docs/previews/planner.jpg)](docs/previews/planner.jpg)
+Day Planner turns a reading list, chapter goals and deadlines into a weekly schedule. Each person has an independent workspace. Try a sample day on the homepage, then build your own plan and check it from your phone.
 
-<p align="center">
-  <strong>🟡 Physics &nbsp; 🩷 Chemistry &nbsp; 🔴 Maths &nbsp; 🟢 Biology &nbsp; 🔵 English</strong><br>
-  <sub>Example records throughout. Select a screenshot to open it at full size.</sub>
-</p>
+[![The homepage introduces the study planner and its interactive demo](docs/previews/home.jpg)](docs/previews/home.jpg)
 
-Day Planner is a private study planner for one shared account. A task can carry its time, subject, chapter, textbook, priority and notes. That same task appears in your calendar, feeds your dashboard when you finish it and shows up in Backlogs if you miss it.
+> **Upgrading an existing planner?** Start with the [owner procedure](DEPLOYMENT.md). Save the original password verifier privately before changing anything. An upgrade preserves the existing `admin` login. A fresh installation creates no accounts. Deploying the code alone does not migrate data.
 
-The app runs locally or on Vercel. Both servers can connect to the same Supabase PostgreSQL database. Use the production HTTPS address on your phone and the planner keeps working when your computer is off.
+## Try a week
 
-## Start here
+On `/` choose **Try the planner**. Switch between Week, Day and Agenda. Add a sample session, edit its time, check it off or move the missed task to tomorrow. **Reset demo** restores the sample. Leaving or refreshing discards changes. The demo uses fictional data and never imports it into an account.
 
-| I want to… | Where to go |
-| --- | --- |
-| Install Day Planner on my computer | [Clone and check the project](DEPLOYMENT.md#1-clone-and-check-the-project) |
-| Set up storage and sign-in | [Create the database](DEPLOYMENT.md#2-create-a-supabase-project) · [Generate the planner login](DEPLOYMENT.md#5-prepare-the-planner-login) |
-| Host the planner online | [GitHub Desktop and Vercel](DEPLOYMENT.md#7-host-the-planner-on-vercel) |
-| Use one planner across devices | [Check sync on a phone and computer](DEPLOYMENT.md#8-check-sync-across-devices) |
-| Find a command or recover a lost login | [Commands](#commands) · [Password recovery](DEPLOYMENT.md#forgotten-passwords) |
+For a local public preview, use a clean checkout with Node.js 24 and no production environment files.
 
-> [!IMPORTANT]
-> Cloning the repository gives you the code and example screenshots. Each independent installation needs its own database and credentials. Anyone with the shared `admin` password can change **all** records in that installation.
-
-### Local quick start
-
-With Node.js **24.x** installed, open a terminal in the folder containing [package.json](package.json). For a new checkout, install the locked dependencies and validate the code first.
-
-```sh
-npm ci
-npm run check
+```powershell
+npm.cmd ci
+npm.cmd run dev
 ```
 
-These checks work without credentials. Next, [create a Supabase project](DEPLOYMENT.md#2-create-a-supabase-project), run the [schema script](supabase-scheme.sql) and generate the database and planner passwords as described in steps 3–5. Follow [local configuration](DEPLOYMENT.md#6-configure-the-local-server) to fill in the ignored `.env.local`. You can run the app locally without a Vercel account.
+Open [localhost:3000](http://localhost:3000). Account and storage features need a [configured database](DEPLOYMENT.md#local-development). Use a separate local instance for development.
 
-Once the settings are in place, run these commands in order.
+## Your first planner
 
-```sh
-npm run config:check
-npm run config:check -- --online
-npm run dev -- --hostname 127.0.0.1
-```
+1. **Create your account.** Choose a display name, username and password. Use 3–32 letters, digits, underscores, periods or hyphens for the username, starting with a letter, digit or underscore. Usernames use lowercase ASCII. Passwords accept 15–256 Unicode characters. Save the five recovery codes privately, then log in.
+2. **Choose your subjects.** In **Subjects** select **New subject**. Pick a name, color and icon, then add chapters. Use the arrows to reorder subjects. Add books under **Library**. You can also plan an **Others** task without any subjects.
+3. **Block out time.** Choose a slot, press **N** or use **New task**. Set a title, subject, date and start and end times. You can link a chapter or book from the same subject. A session can cross midnight. Dragging a desktop task opens a draft for confirmation.
+4. **Review your week.** Mark finished sessions complete, keep short reminders in **Quick notes**, and use **Backlogs** to reschedule or resolve missed work. **Dashboard** shows study time, completions and progress. Select the printer icon for a day or week.
 
-Open [the local planner](http://127.0.0.1:3000) or the port shown by Next.js. Sign in with `admin` and your **plain planner password**. If PowerShell blocks `npm.ps1`, use `npm.cmd` in place of `npm`.
+[![A weekly timetable with six personal subjects, study sessions and completion controls](docs/previews/planner.jpg)](docs/previews/planner.jpg)
 
-## Plan your first week
-
-On desktop, the sidebar starts collapsed. Use **Expand menu** at the top to see page names and your study streak. It stays open as you switch pages and resets when you reload or sign in again.
-
-### 01 · Build a syllabus and bookshelf
-
-| [Subjects](docs/previews/subjects.jpg) | [Library](docs/previews/library.jpg) |
+| Organize the syllabus | Review progress |
 | --- | --- |
-| [![Chapter tracker with subject progress](docs/previews/subjects.jpg)](docs/previews/subjects.jpg) | [![Library of subject-colored book covers](docs/previews/library.jpg)](docs/previews/library.jpg) |
-| The tracker summarizes all five subjects. Choose **Add chapter** on a subject card and set its status to **Not started**, **In progress** or **Completed**. Each card shows its own progress. | Add a title, subject, author and publisher. Search by title, author or publisher, or filter by subject. Select a cover to edit it. |
+| [![Chapter tracker](docs/previews/subjects.jpg)](docs/previews/subjects.jpg) | [![Study dashboard](docs/previews/dashboard.jpg)](docs/previews/dashboard.jpg) |
+| [Reading list](docs/previews/library.jpg) · [Task editor](docs/previews/editor.jpg) | [Backlogs](docs/previews/backlogs.jpg) · [Phone view](docs/previews/phone.jpg) |
 
-Try adding **Wave optics** under Physics and a Physics book you already use. When you select Physics in the task editor, both references become available. Switching subjects clears incompatible selections. Deleting a linked book or chapter leaves the study task in place and clears that link.
+### Changing semesters
 
-### 02 · Schedule a session
+Rename, recolor or change the icon on any subject, including an imported one. Archive a subject to keep previous work and remove it from new assignments. Restore it when needed. Archive names stay reserved in your account. Remove references before deleting a subject. Deleting a linked book or chapter clears that link on the task.
 
-1. Open **Planner**. Pick a date and select a free hour, or press <kbd>N</kbd>.
-2. Enter **Solve five interference problems**. Select Physics, your chapter and your book.
-3. Set the time to **7:15 PM–8:00 PM**, category to **Practice** and priority to **High**. Put the page numbers in Notes.
-4. Save the session. The calendar places it a quarter of the way through the 7 PM hour. If plans change, drag it onto a free hour on desktop and confirm the move, or edit its date and times directly.
-5. Select the completion circle when finished. Your dashboard gains **45 minutes** of completed study time. Mark the chapter complete separately when you finish the material.
+### Print a schedule
 
-[![Task editor with subject choices, exact times, category, priority, status and study materials](docs/previews/editor.jpg)](docs/previews/editor.jpg)
+Choose a date, layout and theme, then select the details to include. **Print / Save PDF** opens the browser print dialog. PDFs contain the visible planner data you chose, so keep exports private.
 
-**Week** shows Monday through Sunday. **Day** isolates one date. **Agenda** lists the week in order and gives crowded sessions more space. All 24 hours are available. Scroll up to reach the early morning if the calendar opens at 6 AM.
+[Print preview](docs/previews/print-preview.jpg) · [Daily PDF](docs/previews/daily-plan.pdf) · [Weekly PDF](docs/previews/weekly-plan.pdf)
 
-| Action | How to do it |
-| --- | --- |
-| Jump to a date | Select the date above the calendar. **Today** returns to the current date. |
-| Navigate by keyboard | Focus a time cell, move with the arrow keys and press <kbd>Enter</kbd>. <kbd>Esc</kbd> dismisses a dialog. |
-| Skip, restore or reprioritize | Open the three-dot menu. For compact blocks, open the task editor. |
-| Plan a non-subject activity | Choose **Others**. A subject is optional for that category. |
-| Handle overlapping work | Events sharing a time range display side by side. Use Agenda for full titles. |
-| Study past midnight | Set an earlier end time. A session from 11 PM to 1:15 AM spans two calendar days and contributes 2h 15m once, on its starting date. |
+## Account recovery
 
-### 03 · Keep the day close
+**Keep your username and recovery codes somewhere you can access without this device.** Day Planner uses no email, OTP provider or paid reset service.
 
-<table>
-  <tr>
-    <td width="30%" align="center">
-      <a href="docs/previews/phone.jpg"><img src="docs/previews/phone.jpg" width="215" alt="Mobile day view with weekday selector and bottom navigation"></a>
-    </td>
-    <td valign="top">
-      <h4>On your phone</h4>
-      <p>Use the weekday strip to switch dates and the bottom bar to move between pages. Switch to Agenda to scan the whole week.</p>
-      <h4>Quick notes</h4>
-      <p>Open the note icon from any page to capture a question, tick off a reminder or edit its text. The badge counts unfinished notes. Task-specific notes stay with their session.</p>
-      <h4>Print a day or a week</h4>
-      <p>Open the printer icon to <a href="docs/previews/print-preview.jpg">preview your schedule</a>. Pick a date and choose <b>Day</b> for a detailed portrait plan or <b>Week</b> for a Monday–Sunday landscape table. Overnight sessions appear on their starting date with a +1 day label.</p>
-    </td>
-  </tr>
-</table>
+- If you forgot your password, open **Forgot password?**, enter your username and one unused code, and complete the reset within ten minutes in the same tab. Verification spends the code. A completed reset signs out existing sessions and replaces all codes.
+- If you still know your password, use **Settings** to replace lost codes. Save the new set immediately. Reloading or leaving the codes screen hides it. The screen also expires after ten minutes.
+- If you lose both your password and every code, there is no self-service recovery path. A migrated owner should generate the first set immediately after login.
+- Settings also supports display name changes, session revocation, password changes and permanent account deletion. Deletion requires your password, username and the word `DELETE`.
 
-Choose **Sunrise**, **Lagoon** or **Lavender**. The daily plan includes task notes, linked chapters and books, and ruled writing space by default. Week starts compact. You can change these options separately for each layout. Use **Print / Save PDF**, then choose your printer or **Save as PDF** in the browser. Check the final page breaks and turn off browser headers and footers for a clean copy.
+[Registration](docs/previews/register.jpg) · [Login](docs/previews/login.jpg) · [Recovery](docs/previews/forgot-password.jpg) · [Settings](docs/previews/settings.jpg)
 
-[Sample daily PDF](docs/previews/daily-plan.pdf) · [Sample weekly PDF](docs/previews/weekly-plan.pdf)
+## How sync works
 
-### 04 · Recover missed work
+Sign in separately on each device. The planner checks for changes about every 15 seconds while visible and refreshes on focus or reconnect. Edits appear locally while saving. If another device changed a record, review the latest version and apply your edit again. Wait for saves before closing a tab. There is no durable offline write queue.
 
-Unfinished tasks dated before today appear in **Backlogs**, along with tasks explicitly flagged as backlog. You can open one task for a precise change or select several and choose **Done**, **Today**, **Tomorrow**, **Skip** or **Delete**. Bulk rescheduling keeps the original clock times. Check for overlaps afterwards.
+Access requires a session cookie and a matching tab proof. A prompt reload can resume the same tab if session storage is available. A new tab needs a fresh login, which can replace the previous session in that browser. Inactivity ends a session after 15 minutes, with a one-minute warning. A session lasts at most 12 hours. If offline logout cannot confirm server revocation, reconnect and use **Log out everywhere** on a trusted device.
 
-Long lists show 50 rows at a time. **Select shown** applies to the visible rows. Use **Show more** to include older work. Completed and skipped tasks leave this list.
-
-<details>
-<summary><strong>View the backlog screen</strong></summary>
-
-[![Backlog entries with dates, subject colors and selection controls](docs/previews/backlogs.jpg)](docs/previews/backlogs.jpg)
-
-</details>
-
-### 05 · Read your progress
-
-[![Dashboard with daily hours, weekly progress, subject breakdown and upcoming tasks](docs/previews/dashboard.jpg)](docs/previews/dashboard.jpg)
-
-Hover, tap or focus a bar for its exact value. Switch between **14 days** and **4 weeks** to compare your recent days with longer trends. Select an upcoming task to edit it.
-
-| Measure | Calculation |
-| --- | --- |
-| Studied time | Sum of scheduled durations for tasks marked done. There is no stopwatch. Two completed overlapping tasks each count in full. |
-| Task completion | Completed tasks divided by all tasks in the selected period. Skipped tasks stay in the denominator. |
-| Study streak | Consecutive dates with a completed task, starting today if you have finished something or yesterday if you have yet to finish today. |
-| Chapter progress | Completed chapters divided by total chapters for the subject. This is independent of the number of study sessions. |
-| Subject time | Completed minutes per subject in the current Monday–Sunday week. Subject-free activities can contribute to the overall total. |
-
-## How devices stay in sync
+## Architecture
 
 ```mermaid
 flowchart LR
-    Phone["Phone browser"] --> Hosted["Vercel · Next.js"]
-    Laptop["Laptop browser"] --> Hosted
-    Laptop --> Local["Local · Next.js"]
-    Hosted --> DB[("Supabase PostgreSQL")]
-    Local --> DB
-    Git["GitHub · code"] -.->|Deploy| Hosted
-    style Phone fill:#193144,stroke:#79baff,color:#ffffff
-    style Laptop fill:#193144,stroke:#79baff,color:#ffffff
-    style Hosted fill:#302351,stroke:#b7a3ff,color:#ffffff
-    style Local fill:#302351,stroke:#b7a3ff,color:#ffffff
-    style DB fill:#11372f,stroke:#56dfb3,color:#ffffff
-    style Git fill:#372636,stroke:#f889ce,color:#ffffff
+  Visitor --> Demo["Public demo in browser memory"]
+  Visitor --> Account["Login, signup or recovery"]
+  Account --> API["Next.js route handlers"]
+  Workspace["Per-login workspace"] --> API
+  API --> Pool["Restricted PostgreSQL role"]
+  Pool --> Data["Transaction-bound session and owner policies"]
+  Operator["Private migration shell"] --> Migration["Backup, migration and reconciliation"]
+  Migration --> Data
 ```
 
-1. **Save.** The browser reflects an edit immediately. The [sync layer](src/lib/sync.mjs) queues changes for each record. A failed write reports the problem and restores the confirmed state.
-2. **Check.** A visible tab checks the server revision about every 15 seconds and when it regains focus. A backgrounded phone can delay that check.
-3. **Refresh.** When the revision changes, the app reads all four collections in pages and checks that the pages agree on a revision. It retries inconsistent reads and retains the previous snapshot if a refresh fails.
-4. **Resolve.** If two devices edit the same record, the server checks its last update timestamp. A stale write receives a conflict. Copy your unsaved text before closing, reopen the latest record and reapply what you still need.
-
-**Shared** · Saved tasks, chapter status, books and notes.
-
-**Local to the open page** · Selected date, Library search and book filter, sidebar position and unsaved drafts.
-
-**Sign-in** · Refreshing the planner in the same tab keeps you signed in. Closing it or opening a new tab requires your password again. Signing in there replaces the previous login in that browser. Other browsers and devices stay independent.
-
-The planner warns you a minute before sign-out. After 15 minutes of inactivity or 12 hours total, sign in again. Save your changes before leaving. On a shared device, use **Log out** to revoke the session immediately.
-
-A date and clock time keep their entered values. The device’s local date determines what counts as today. Check both devices’ dates when comparing screens. This is an online app. Wait for a successful save before leaving a session.
-
-## Setup questions
-
-<details>
-<summary><strong>Which password gets me into the planner?</strong></summary>
-
-Use `admin` and the random plain password printed by `npm run auth:generate`. Save it privately. The separate `v1.…` verifier goes into `PLANNER_PASSWORD_HASH`. The password from `database/rotate-login.sql` belongs inside `PLANNER_DATABASE_URL`. [See the credential map and recovery steps](DEPLOYMENT.md#5-prepare-the-planner-login).
-
-</details>
-
-<details>
-<summary><strong>What does Supabase handle?</strong></summary>
-
-One [Supabase project](DEPLOYMENT.md#2-create-a-supabase-project) stores the records for one planner. All devices that use that planner share the same data. The app manages sign-in through its server routes. No Supabase Auth signup or public API keys are required.
-
-</details>
-
-<details>
-<summary><strong>What about the SQL Editor’s RLS warning?</strong></summary>
-
-For the complete, unchanged [schema script](supabase-scheme.sql), let the script manage row level security. It enables RLS on seven runtime tables and installs policies before committing. See the [exact prompt and verification query](DEPLOYMENT.md#rls-prompt) before running it.
-
-</details>
-
-<details>
-<summary><strong>Why does the local check pass but the online check report SELF_SIGNED_CERT_IN_CHAIN?</strong></summary>
-
-The first check validates settings. The second opens a verified connection to PostgreSQL. If the root is missing, install the official Supabase root for this application through `PLANNER_DATABASE_CA` on each server that needs it. [Follow the certificate walkthrough](DEPLOYMENT.md#certificate-setup). Keep TLS verification on.
-
-</details>
-
-<details>
-<summary><strong>Which settings does Vercel need?</strong></summary>
-
-Set `PLANNER_DATABASE_URL`, `PLANNER_PASSWORD_HASH` and, when required, `PLANNER_DATABASE_CA` for Production. Leave **Enable access to System Environment Variables** checked. [See the Vercel settings table](DEPLOYMENT.md#vercel-settings).
-
-</details>
-
-<details>
-<summary><strong>Do I need to push every time I change my timetable?</strong></summary>
-
-No. Save in the app. Supabase holds your planner records. GitHub holds the code and documentation. [See how devices stay in sync](#how-devices-stay-in-sync).
-
-</details>
-
-## Inside the repository
-
-| Layer | Implementation | Where to start |
-| --- | --- | --- |
-| Pages and navigation | Next.js 16 App Router, React 19, shared layout and dialogs | [Planner](src/app/page.js) · [Layout](src/components/client-layout.jsx) · [Shared controls](src/components/shared.jsx) |
-| State and calendar | Jotai, Day.js, minute-based scheduling and overlap lanes | [Atoms](src/lib/atoms.js) · [Derived state](src/lib/view.js) · [Schedule](src/lib/schedule.mjs) |
-| Appearance | Plain CSS, bundled Inter, Lucide icons and a static [twilight illustration](public/twilight.webp) | [Theme](src/app/globals.css) · [Shell](src/app/shell.css) · [Calendar](src/app/calendar.css) · [Forms](src/app/forms.css) · [Collections](src/app/collections.css) |
-| Client and API | Same-origin requests, server validation with Zod, record version checks | [API client](src/lib/api.js) · [Route handlers](src/app/api) · [Schemas](src/lib/records.mjs) |
-| Storage | PostgreSQL via `pg`, verified TLS and the Supabase shared transaction pooler | [Connection](src/lib/supabase-server.js) · [Queries](src/lib/database.mjs) · [Schema](supabase-scheme.sql) |
-| Tests | Node test runner, isolated PGlite database and simulated competing writes | [Test suite](tests) · [Database fixture](tests/fixture.mjs) |
-
-### Access and privacy
-
-- [Session routes](src/app/api/session) verify the password on the server with a salted scrypt verifier. Every data request requires a valid database session, a session cookie and a matching short-lived tab key. Production cookies are Secure, HttpOnly and SameSite Strict.
-- The server checks request origin, throttles login attempts and validates record shapes. The restricted `day_planner_app` role accesses the private schema. The browser receives neither the PostgreSQL URL nor the password verifier.
-- The four user collections are `tasks`, `chapters`, `books` and `notes`. Three additional runtime tables manage sessions, login limits and sync revisions. An owner-only archive stores unresolved book and chapter references.
-- This is a shared workspace. Giving someone the login grants access to every subject and record. For a separate student with private data, use a separate installation.
-
-> [!WARNING]
-> Never commit `.env.local`, database exports or live credentials. A trusted local copy pointed at Production can modify live records. Keep experiments and unreviewed previews on separate credentials and data.
+| Entry point | Responsibility |
+| --- | --- |
+| `src/app/(public)` | Homepage, login, registration, verification, reset and recovery-code screens |
+| `src/app/(workspace)` | `/planner`, `/subjects`, `/library`, `/backlogs`, `/dashboard` and `/settings` |
+| `src/app/api` and `src/lib` | Next.js handlers, account checks, strict request schemas, isolated transactions and sync |
+| `database` and `scripts` | Schema 3, owner import, runtime role rotation, privilege checks and deployment controls |
+| `tests` and `integration` | Node, PGlite, PostgreSQL, PgBouncer, Playwright and axe tests |
 
 ## Commands
 
-Run commands from the repository root. Node.js 24 and the npm lockfile are the supported baseline.
-
-| Command | When to use it |
+| Command | Purpose |
 | --- | --- |
-| `npm ci` | Install the locked dependencies after cloning or changing the lockfile. |
-| `npm run check` | Run lint, tests and a production build in order. This does not test a hosted connection. |
-| `npm run lint` | Check JavaScript and React with zero warnings allowed. |
-| `npm test` | Test dates, overnight scheduling, migration, record validation, permissions, sessions and sync conflicts in isolation. |
-| `npm run auth:generate` | Generate a new admin password and matching verifier in a private terminal. Keep both outputs secure. |
-| `npm run config:check` | Validate local settings without opening a database connection. |
-| `npm run config:check -- --online` | Read the configured database’s permissions, sync state, triggers and record counts. |
-| `npm run dev -- --hostname 127.0.0.1` | Start the development server on this computer. |
-| `npm run build` | Create a production build. |
-| `npm start -- --hostname 127.0.0.1` | Serve the production build locally after building it. |
+| `npm run dev` | Start the local development server |
+| `npm run build` then `npm start` | Build and serve the production app locally |
+| `npm run check` | Run lint, Node tests and a production build |
+| `npm run test:integration` | Run the [isolated database and browser suite](REPORT.md#reproduce-the-checks) after a build |
+| `npm run auth:generate` | Generate a private server session secret |
+| `npm run db:migrate -- --help` | Show owner operations without connecting |
+| `npm run config:check` | Validate runtime settings locally. Add `-- --online` for a read-only database check |
 
-### Further reading
-
-- **[Deployment and recovery](DEPLOYMENT.md)** — Windows setup, GitHub Desktop, Supabase, Vercel, phone verification and troubleshooting.
-- **[Backend and security review](REPORT.md)** — Access boundaries, migration behavior, conflict handling and limitations.
-- **[Interface and performance review](UI_REPORT.md)** — Design decisions, browser measurements, test conditions and screenshots.
-- **[Sign-in screen](docs/previews/login.jpg)** · **[Phone layout](docs/previews/phone.jpg)** · **[All previews](docs/previews)**
-
----
-
-<p align="center"><strong>Day Planner</strong> &nbsp; · &nbsp; Private project. All rights reserved.</p>
+See the [deployment guide](DEPLOYMENT.md), [security and verification report](REPORT.md), [interface review](UI_REPORT.md) and [implementation handoff](IMPLEMENTATION_PLAN.md). All previews use fictional records.
