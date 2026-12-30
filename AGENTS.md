@@ -20,6 +20,8 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 Read [README.md](README.md) for the product and [DEPLOYMENT.md](DEPLOYMENT.md) for setup and access controls. Use [REPORT.md](REPORT.md) for the security model and test prerequisites. Keep database setup separate from builds. Never run setup against an existing installation or connect tests to a hosted database.
 
+The [interface gallery](UI_REPORT.md) covers the planner and profile navigation. The [public design notes](docs/public-design.md) cover the eclipse, reduced motion and account screens. See [CHANGELOG.md](CHANGELOG.md) for recent changes.
+
 Each registered account starts empty. Preserve session-bound transactions, owner predicates, row policies and account-scoped foreign keys. Keep `database/schema.sql` and the setup tests in sync. Use disposable credentials for tests and fictional data for previews. Keep connection strings, password verifiers, session secrets, recovery codes and backups private.
 
 Run `npm run check` before `npm run test:integration`. State which checks ran and which environment they covered.
