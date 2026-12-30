@@ -1,4 +1,4 @@
-﻿'use client';
+'use client';
 
 import { createPortal } from 'react-dom';
 import { useMemo, useState } from 'react';
@@ -24,7 +24,7 @@ function PlanHeading({ plan, weekly }) {
     return <>
         <header className="plan-banner">
             <PrintLandscape/>
-            <div className="plan-brand"><BookOpen size={17}/>Day Planner<span/> {weekly ? 'Weekly' : 'Daily'} plan</div>
+            <div className="plan-brand"><BookOpen size={17}/>Study Planner<span/> {weekly ? 'Weekly' : 'Daily'} plan</div>
             <h2>{weekly ? 'Week at a glance' : date.format('dddd')}</h2>
             <div className="plan-date">{weekly ? getWeekRangeLabel(date) : date.format('MMMM D, YYYY')}</div>
         </header>

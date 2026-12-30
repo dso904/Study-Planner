@@ -6,7 +6,7 @@ export const viewport = { width: 'device-width', initialScale: 1, themeColor: '#
 export const metadata = {
     metadataBase: new URL(process.env.VERCEL_PROJECT_PRODUCTION_URL
         ? 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL : 'http://localhost:3000'),
-    title: 'Day Planner',
+    title: 'Study Planner',
     description: 'Your weekly study schedule, subjects, books and progress.',
 };
 

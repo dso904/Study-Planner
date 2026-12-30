@@ -1,4 +1,4 @@
-# Day Planner security and verification
+# Study Planner security and verification
 
 [Product tour](README.md) · [Deployment](DEPLOYMENT.md) · [Browser checks](UI_REPORT.md#browser-checks)
 

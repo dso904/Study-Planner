@@ -85,12 +85,12 @@ export default function Hero() {
     const heading = useRef(null);
     return <>
         <Opening heading={heading}/>
-        <section className="dp-hero" id="intro" aria-label="Day Planner introduction">
+        <section className="dp-hero" id="intro" aria-label="Study Planner introduction">
             <Book/>
             <h1 ref={heading}><Wordmark/></h1>
             <div className="dp-intro">
                 <h2>Know what to study.<br/><span>Know when to start.</span></h2>
-                <p>A chapter to read. A paper due Friday. Three evenings to get it done. <strong>Day Planner</strong> brings your subjects, books and deadlines into one weekly study schedule.</p>
+                <p>A chapter to read. A paper due Friday. Three evenings to get it done. <strong>Study Planner</strong> brings your subjects, books and deadlines into one weekly study schedule.</p>
                 <div className="dp-actions">
                     <StartLink/>
                     <a href="#demo" className="dp-button">Try the planner</a>

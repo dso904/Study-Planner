@@ -12,7 +12,7 @@ export default function AccountLayout({ children }) {
         <Book/>
         <div className="dp-entry">
             <header>
-                <Link href="/" aria-label="Day Planner home"><Wordmark/></Link>
+                <Link href="/" aria-label="Study Planner home"><Wordmark/></Link>
                 <MotionButton/>
                 <Link href="/" aria-label="Close and return home"><X size={18}/></Link>
             </header>

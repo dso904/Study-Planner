@@ -30,11 +30,11 @@ export default function SaveCodes() {
     }
 
     function download() {
-        const contents = ['Day Planner recovery codes', 'Store privately. Each code works once.', '', ...batch.codes].join('\n');
+        const contents = ['Study Planner recovery codes', 'Store privately. Each code works once.', '', ...batch.codes].join('\n');
         const url = URL.createObjectURL(new Blob([contents], { type: 'text/plain;charset=utf-8' }));
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'day-planner-recovery-codes.txt';
+        link.download = 'study-planner-recovery-codes.txt';
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         setMessage('Move the file to a private location and remove any extra copies.');

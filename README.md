@@ -1,4 +1,4 @@
-<h1 align="center"><img src="docs/day-planner.svg" alt="Day Planner • Your subjects. Your study week." width="100%"></h1>
+<h1 align="center"><img src="docs/study-planner.svg" alt="Study Planner • Your subjects. Your study week." width="100%"></h1>
 
 <p align="center">
   <a href="#try-a-week">Try a week</a> ·
@@ -8,11 +8,11 @@
   <a href="REPORT.md">Verification</a>
 </p>
 
-Day Planner turns a reading list, chapter goals and deadlines into a weekly schedule. Each person has an independent workspace. Try a sample day on the homepage, then build your own plan and check it from your phone.
+Study Planner turns a reading list, chapter goals and deadlines into a weekly schedule. Each person has an independent workspace. Try a sample day on the homepage, then build your own plan and check it from your phone.
 
-[![Day Planner’s homepage and interactive demo](docs/previews/home.jpg)](docs/previews/home.jpg)
+[![Study Planner’s homepage and interactive demo](docs/previews/home.jpg)](docs/previews/home.jpg)
 
-**Hosting your own planner?** Follow [Set up Day Planner](DEPLOYMENT.md). Each person registers through the same form and starts with an empty workspace. There is no default account.
+**Hosting your own planner?** Follow [Set up Study Planner](DEPLOYMENT.md). Each person registers through the same form and starts with an empty workspace. There is no default account.
 
 ## Try a week
 
@@ -57,7 +57,7 @@ Choose a date, layout and theme, then select the details to include. **Print / S
 
 Open **Profile** at the bottom of the sidebar or in the phone navigation, then choose **Account settings**. In the expanded sidebar, select the row with your name and the gear icon to open settings directly.
 
-**Keep your username and recovery codes somewhere you can access without this device.** Day Planner uses no email, OTP provider or paid reset service.
+**Keep your username and recovery codes somewhere you can access without this device.** Study Planner uses no email, OTP provider or paid reset service.
 
 - If you forgot your password, open **Forgot password?**, enter your username and one unused code, and complete the reset within ten minutes in the same tab. Verification spends the code. A completed reset signs out existing sessions and replaces all codes.
 - If you still know your password, use **Settings** to replace lost codes. Save the new set immediately. Reloading or leaving the codes screen hides it. The screen also expires after ten minutes.

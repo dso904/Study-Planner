@@ -26,7 +26,7 @@ export function Brand() {
         <defs><linearGradient id={gradient} x2=".8" y2="1"><stop stopColor="#eeadff"/><stop offset=".5" stopColor="#a68aff"/><stop offset="1" stopColor="#7252f4"/></linearGradient></defs>
         <path fill={`url(#${gradient})`} d="M2 8Q13 8 19 14V35Q12 30 2 30ZM38 8Q27 8 21 14V35Q28 30 38 30Z"/>
         <path d="M20 0q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7" fill="#fff"/>
-    </svg><span>Day Planner</span></span>;
+    </svg><span>Study Planner</span></span>;
 }
 
 // Native top layer handles focus, Escape and modal isolation without a portal

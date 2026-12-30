@@ -2,14 +2,14 @@ import { ImageResponse } from 'next/og';
 
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
-export const alt = 'Day Planner · Know what to study. Know when to start.';
+export const alt = 'Study Planner · Know what to study. Know when to start.';
 
 export default function Image() {
     return new ImageResponse(<div style={{
         display: 'flex', flexDirection: 'column', alignItems: 'center', width: '100%', height: '100%', paddingTop: 135,
         background: 'linear-gradient(160deg,#121319,#010102)', color: '#f6f8ff',
     }}>
-        <div style={{ fontSize: 100, letterSpacing: 14 }}>DAY PLANNER</div>
+        <div style={{ fontSize: 90, letterSpacing: 12 }}>STUDY PLANNER</div>
         <div style={{ fontSize: 41, marginTop: 33 }}>Know what to study.</div>
         <div style={{ fontSize: 41, color: '#bcc2cf' }}>Know when to start.</div>
         <svg width="1200" height="180" viewBox="0 0 1200 180">

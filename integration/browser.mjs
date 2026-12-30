@@ -51,7 +51,9 @@ async function opening(browser,url) {
     try {
         await page.goto(url+'/?preview=1');
         await intro.waitFor();
+        assert.equal(await intro.locator('.dp-wordmark path[d]').count(),12);
         await top();
+        assert.equal(await page.locator('h1 .dp-wordmark').getAttribute('aria-label'),'Study Planner');
         await page.evaluate(()=>window.scrollTo(0,1400));
         await page.waitForFunction(()=>window.scrollY>1000);
         await page.reload();
@@ -85,7 +87,7 @@ async function opening(browser,url) {
         await motionSwitch(page).click();
         await checkMotion(page,false);
         assert.ok(await page.evaluate(()=>localStorage.length===1 &&
-            localStorage.getItem('day-planner:motion')==='off' && !sessionStorage.length));
+            localStorage.getItem('study-planner:motion')==='off' && !sessionStorage.length));
         console.log(browser.browserType().name(),'opening, skip, deep link, reload and motion preference passed');
     } finally { await page.close(); }
 }
@@ -112,6 +114,8 @@ async function demo(page,url) {
     for (const width of [320,390,768,1280]) {
         await page.setViewportSize({width,height:850});
         assert.ok(await page.evaluate(()=> document.documentElement.scrollWidth <= innerWidth), 'Overflow at '+width);
+        assert.ok(await page.locator('.dp-nav a[href="/login"]').evaluate(el=>
+            el.offsetHeight <= Math.ceil(parseFloat(getComputedStyle(el).lineHeight))), 'Wrapped login at '+width);
         if (width===390 || width===1280) await visual(page,'home'+width);
     }
     await audit(page,'Home');
@@ -297,6 +301,7 @@ async function journey(browser,url,db) {
     await button(page,'Week view').click();
     await button(page,'Print schedule').click();
     await page.locator('.print-preview').waitFor();
+    assert.match(await page.locator('dialog .plan-brand').textContent(),/^Study Planner/);
     await visual(page,'print');
     assert.ok((await page.pdf()).length>10000);
     await button(page.locator('dialog'),'Week').click();

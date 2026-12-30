@@ -1,4 +1,4 @@
-# Day Planner public design
+# Study Planner public design
 
 [Interface review](../UI_REPORT.md) · [Eclipse](previews/eclipse.jpg) · [Homepage](previews/home.jpg) · [Login](previews/login.jpg) · [Registration](previews/register.jpg)
 
@@ -6,7 +6,7 @@
 
 The design takes its cues from [NAVA by Project Paravid](https://nava.projectparavid.com/). It uses a short introduction, metallic lettering, near-black backgrounds and thin dividers. The homepage walks through a biology assignment, shows day and week views and gives visitors a working sample schedule.
 
-The Day Planner wordmark uses custom SVG lettering. The open book is drawn in two halves. Its pages move around a common spine using CSS perspective. [Michroma](https://fonts.google.com/specimen/Michroma) gives the headline and navigation brand their wide, geometric forms. [Geist Sans and Mono](https://vercel.com/font) handle longer passages, controls and small labels. The app serves these fonts locally.
+The Study Planner wordmark uses custom SVG lettering. The open book is drawn in two halves. Its pages move around a common spine using CSS perspective. [Michroma](https://fonts.google.com/specimen/Michroma) gives the headline and navigation brand their wide, geometric forms. [Geist Sans and Mono](https://vercel.com/font) handle longer passages, controls and small labels. The app serves these fonts locally.
 
 ## Motion and navigation
 

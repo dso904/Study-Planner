@@ -4,7 +4,7 @@ import { createContext, useContext, useState, useSyncExternalStore } from 'react
 
 const MotionContext = createContext(null);
 const preference = '(prefers-reduced-motion: reduce)';
-const storageKey = 'day-planner:motion';
+const storageKey = 'study-planner:motion';
 
 function subscribe(notify) {
     const query = matchMedia(preference);

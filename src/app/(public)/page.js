@@ -10,9 +10,9 @@ import './home.css';
 import './demo.css';
 
 export const metadata = {
-    title: 'Day Planner · A personal study planner',
+    title: 'Study Planner · Plan your study week',
     description: 'Plan your study week, organize chapters and books, reschedule missed work and track your progress. Try a sample week before signing up.',
-    openGraph: { title: 'Day Planner · A personal study planner', type: 'website',
+    openGraph: { title: 'Study Planner · Plan your study week', type: 'website',
         description: 'A personal study planner. Try the interactive demo before creating an account.' },
 };
 
@@ -94,7 +94,7 @@ export default function Home() {
                 <StartLink/>
             </section>
         </main>
-        <footer className="dp-wrap"><a href="#intro" className="dp-brand">Day Planner</a>
+        <footer className="dp-wrap"><a href="#intro" className="dp-brand">Study Planner</a>
             <a href="#demo">Live demo</a><a href="#features">Features</a><a href="#faq">FAQ</a>
             <Link href="/forgot-password">Account help</Link>
             <a className="dp-round" aria-label="Back to top" href="#intro"><ArrowUp size={18}/></a>

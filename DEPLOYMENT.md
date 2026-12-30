@@ -1,8 +1,8 @@
-# Set up Day Planner
+# Set up Study Planner
 
 [Product tour](README.md) · [Security and tests](REPORT.md) · [Local development](#local-development)
 
-**Already running Day Planner?** For a routine code release, follow [Deploy a code change](#deploy-a-code-change). Database setup runs once per installation. A Git push never runs it.
+**Already running Study Planner?** For a routine code release, follow [Deploy a code change](#deploy-a-code-change). Database setup runs once per installation. A Git push never runs it.
 
 ## 1. Create the database
 

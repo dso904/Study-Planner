@@ -1,10 +1,10 @@
-# Day Planner interface and browser review
+# Study Planner interface and browser review
 
 [Product tour](README.md) · [Security and deployment evidence](REPORT.md) · [Deployment guide](DEPLOYMENT.md)
 
 ## From the public demo to a private planner
 
-[![Day Planner homepage with a silver wordmark over an open book](docs/previews/home.jpg)](docs/previews/home.jpg)
+[![Study Planner homepage with a silver wordmark over an open book](docs/previews/home.jpg)](docs/previews/home.jpg)
 
 The [public design notes](docs/public-design.md) cover the typography, animated book and motion controls. Press **Escape** to skip the title sequence or select a preview card to see a sample day or week. The public pages respect reduced motion and include a **Motion** switch.
 
@@ -34,7 +34,7 @@ A new planner starts empty. The first action can be to create a subject or plan 
 | [Dashboard](docs/previews/dashboard.jpg) | Switch between 14 days and four weeks. Compare subjects, completed categories and upcoming sessions. |
 
 <p align="center">
-  <img src="docs/previews/phone.jpg" width="32%" alt="Day planner on a narrow phone screen with bottom navigation">
+  <img src="docs/previews/phone.jpg" width="32%" alt="Study Planner on a narrow phone screen with bottom navigation">
   &nbsp;&nbsp;
   <img src="docs/previews/subjects-phone.jpg" width="32%" alt="Chapter progress and subject controls on a phone">
 </p>
@@ -63,6 +63,6 @@ Browser emulation does not cover every physical keyboard, phone, screen reader, 
 
 ## Visual assets
 
-[Day Planner banner](docs/day-planner.svg) · [Original twilight illustration](public/twilight.webp) · [Preview directory](docs/previews)
+[Study Planner banner](docs/study-planner.svg) · [Original twilight illustration](public/twilight.webp) · [Preview directory](docs/previews)
 
 The original generated twilight landscape remains the backdrop for the public and account pages. Inter is served from the project's bundled font package. The screenshots use fictional courses and a temporary local account. The desktop previews use a 1440 × 950 viewport, and the phone previews use 390 × 844. The two PDFs were printed from Chromium with print backgrounds and the app's CSS page sizing.

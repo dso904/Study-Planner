@@ -172,7 +172,7 @@ export default function PlannerDemo() {
         return () => { window.removeEventListener('pagehide', clear); clear(); };
     }, []);
     return <section id="demo" className="dp-demo" aria-labelledby="demo-title" tabIndex={-1}>
-        <h2>Try a week in Day Planner.</h2>
+        <h2>Try a week in Study Planner.</h2>
         <p className="dp-demo-label">Edit this sample week without an account. Changes clear when you leave or refresh.</p>
         <SampleWeek key={generation} reset={() => setGeneration(n => n + 1)}/>
     </section>;

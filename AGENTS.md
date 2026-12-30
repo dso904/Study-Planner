@@ -16,7 +16,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-## Day Planner
+## Study Planner
 
 Read [README.md](README.md) for the product and [DEPLOYMENT.md](DEPLOYMENT.md) for setup and access controls. Use [REPORT.md](REPORT.md) for the security model and test prerequisites. Keep database setup separate from builds. Never run setup against an existing installation or connect tests to a hosted database.
 

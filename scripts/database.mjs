@@ -44,7 +44,7 @@ export function ownerOptions(host, project, password, ca) {
     return {
         host, port: local ? Number(project) : 5432, user: local ? 'postgres' : 'postgres.' + project,
         database: 'postgres', password, ssl: local ? false : { rejectUnauthorized: true, ca },
-        connectionTimeoutMillis: 12000, application_name: 'day-planner-setup',
+        connectionTimeoutMillis: 12000, application_name: 'study-planner-setup',
     };
 }
 

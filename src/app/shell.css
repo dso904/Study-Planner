@@ -13,7 +13,7 @@
 }
 .brand-row, .brand, .sidebar nav a, .streak, .logout, .topbar, .today-stats { display: flex; align-items: center; }
 .brand-row { min-height: 85px; justify-content: space-between; padding-left: 6px; margin-bottom: 9px; }
-.brand { color: var(--text); font-weight: 730; font-size: 19px; letter-spacing: -.05em; gap: 10px; white-space: nowrap; }
+.brand { color: var(--text); font-weight: 730; font-size: clamp(16px, 1.3vw, 19px); letter-spacing: -.05em; gap: 8px; white-space: nowrap; }
 .brand-row .icon-btn { width: 28px; color: #9894af; }
 .sidebar nav { display: grid; gap: 5px; }
 .sidebar nav a, .logout {

@@ -15,7 +15,7 @@ export default function SiteNav() {
     }} onBlur={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
     }}>
-        <Link href="/" aria-label="Day Planner home"><span className="dp-brand">Day Planner</span></Link>
+        <Link href="/" aria-label="Study Planner home"><span className="dp-brand">Study Planner</span></Link>
         <button ref={toggle} type="button" aria-controls="site-menu" aria-expanded={open}
             aria-label={open ? 'Close menu' : 'Open menu'} onClick={() => setOpen(!open)}>
             {open ? <X/> : <Menu/>}
