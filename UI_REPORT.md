@@ -6,7 +6,7 @@
 
 [![Study Planner homepage with a silver wordmark over an open book](docs/previews/home.jpg)](docs/previews/home.jpg)
 
-The [public design notes](docs/public-design.md) cover the typography, animated book and motion controls. Press **Escape** to skip the title sequence or select a preview card to see a sample day or week. The public pages respect reduced motion and include a **Motion** switch.
+The [public design notes](docs/public-design.md) cover the typography, eclipse and animated book. Press **Escape** to skip the title sequence or select a preview card to see a sample day or week. The public pages respect your device’s reduced-motion setting.
 
 The homepage explains the study planner above a working sample schedule. The same Week, Day and Agenda concepts carry into the private planner. On narrow screens the demo starts with a day view. A visitor can edit a session, mark work complete, move a missed task to tomorrow and reset the schedule. Sample subjects and times belong only to the demo. The demo needs no account, storage permission or private API.
 

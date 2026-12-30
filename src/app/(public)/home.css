@@ -9,7 +9,7 @@
 .dp-nav a:hover, .landing > footer a:hover { color: white; }
 .dp-nav > div { gap: 21px; }
 .dp-nav .dp-button { font-size: 13px; min-height: 35px; padding: 0 17px; border-radius: 11px; }
-.dp-nav > button, .dp-nav nav .dp-motion-switch { display: none; }
+.dp-nav > button { display: none; }
 .landing section[id] { scroll-margin-top: 63px; }
 .dp-hero {
     min-height: max(665px,calc(100svh - 63px)); text-align: center; isolation: isolate; position: relative;
@@ -197,8 +197,6 @@
     .dp-nav { height: 56px; gap: 8px; }
     .dp-nav .dp-button { padding: 0 12px; min-height: 34px; font-size: 12px; }
     .dp-nav > div { gap: 9px; }
-    .dp-nav > div .dp-motion-switch { display: none; }
-    .dp-nav nav .dp-motion-switch { display: flex; margin: 8px 15px; justify-content: space-between; }
     .dp-nav .dp-brand { font-size: 11px; letter-spacing: .12em; }
     .dp-hero { padding: clamp(65px,10svh,122px) 20px 185px; min-height: max(650px,calc(100svh - 56px)); }
     .dp-hero h1 { width: 100%; }

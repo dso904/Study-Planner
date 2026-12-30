@@ -42,23 +42,6 @@
 }
 @keyframes dp-leaf { to { transform: scaleY(.90); } }
 @keyframes dp-arrive { from { opacity: 0; transform: perspective(900px) translateY(14px) rotateX(-7deg); } }
-.dp-motion-switch {
-    display: flex; align-items: center; gap: 8px; min-height: 34px; flex: none;
-    color: #c4c5cb; font-size: 12px; font-weight: 500; border-radius: 6px;
-}
-.dp-motion-switch:hover { color: white; }
-.dp-motion-switch span {
-    width: 28px; height: 16px; padding: 3px; border-radius: 10px; background: #45454c;
-}
-.dp-motion-switch span::before {
-    content: ''; display: block; width: 10px; height: 10px; border-radius: 50%;
-    background: #eee; transition: transform .24s ease-out;
-}
-.dp-motion-switch[aria-checked=true] span { background: #e5e9f2; }
-.dp-motion-switch[aria-checked=true] span::before { background: #0d1016; transform: translateX(12px); }
-.dp-motion[data-motion=off] *, .dp-motion[data-motion=off] *::before, .dp-motion[data-motion=off] *::after {
-    animation: none !important; transition: none !important;
-}
 @media (prefers-reduced-motion: reduce) {
     .dp-button:hover:not(:disabled), .dp-round:hover { transform: none; }
 }

@@ -14,6 +14,6 @@ The homepage opens with a solar eclipse. CSS moves the shadow and flare across a
 
 Click, scroll, press Tab or press Escape to skip the opening. A refresh returns to the top and replays the eclipse when motion is enabled. A direct link such as `/#demo` skips the opening and lands on that section.
 
-The **Motion** switch controls page animations, including the book, preview cards and account transitions. On phones it appears in the homepage menu. Turning it off also skips future openings in this browser when storage is available. A device set to reduced motion always starts with a still view. Turning motion on enables animations for the current visit without replaying the eclipse.
+The site follows the device’s reduced-motion setting. When reduced motion is enabled, the opening is skipped, the book stays still and the preview cards and account pages change without animation.
 
 Account forms appear in a centered panel. Login, registration, verification, reset and recovery codes retain their own routes. The signed-in application keeps its existing workspace layout and fonts.

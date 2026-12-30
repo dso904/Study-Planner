@@ -13,10 +13,9 @@ import { env, freePort, host, run } from './cluster.mjs';
 import { password } from '../tests/fixture.mjs';
 
 const button = (page,name) => page.getByRole('button',{name,exact:true});
-const motionSwitch = page => page.getByRole('switch',{name:'Motion'});
 
 async function checkMotion(page,enabled) {
-    await page.getByRole('switch',{name:'Motion',checked:enabled}).waitFor();
+    assert.equal(await page.locator('.dp-nav [role="switch"], .dp-entry header [role="switch"]').count(),0);
     const moving = await page.locator('.dp-book svg').first().evaluate(el=>getComputedStyle(el).animationName!=='none');
     assert.equal(moving,enabled);
 }
@@ -65,29 +64,25 @@ async function opening(browser,url) {
         await intro.waitFor();
         await page.keyboard.press('Escape');
         await top();
-        await motionSwitch(page).click();
-        await checkMotion(page,false);
-        await page.reload();
-        await checkMotion(page,false);
-        await top();
+        await checkMotion(page,true);
         await page.getByRole('link',{name:'Log in',exact:true}).first().click();
         await page.waitForURL('**/login');
-        await checkMotion(page,false);
-        await motionSwitch(page).click();
         await checkMotion(page,true);
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await checkMotion(page,false);
+        await page.emulateMedia({reducedMotion:'no-preference'});
         await page.goto(url+'/?preview=2#demo');
         await page.locator('.dp-skip-intro').waitFor({state:'detached'});
         await page.waitForFunction(()=>location.hash==='#demo' && window.scrollY>1000);
-        await page.emulateMedia({reducedMotion:'reduce'});
         await page.reload();
+        await intro.waitFor();
+        await page.emulateMedia({reducedMotion:'reduce'});
         await top('?preview=2');
         await checkMotion(page,false);
-        await motionSwitch(page).click();
+        await page.emulateMedia({reducedMotion:'no-preference'});
         await checkMotion(page,true);
-        await motionSwitch(page).click();
-        await checkMotion(page,false);
-        assert.ok(await page.evaluate(()=>localStorage.length===1 &&
-            localStorage.getItem('study-planner:motion')==='off' && !sessionStorage.length));
+        assert.equal(await intro.count(),0);
+        assert.ok(await page.evaluate(()=>!localStorage.length && !sessionStorage.length));
         console.log(browser.browserType().name(),'opening, skip, deep link, reload and motion preference passed');
     } finally { await page.close(); }
 }

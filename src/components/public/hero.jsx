@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { useSession } from '@/lib/auth';
-import { usePaused } from './motion';
 import Wordmark from './wordmark';
 import Book from './book';
 
@@ -18,7 +17,6 @@ export function StartLink() {
 let introduced = false;
 
 function Opening({ heading }) {
-    const paused = usePaused();
     const overlay = useRef(null);
     const [finished, finish] = useState(() => introduced);
     useEffect(() => {
@@ -39,14 +37,15 @@ function Opening({ heading }) {
         observer.observe(stage);
         observer.observe(target);
         return () => observer.disconnect();
-    }, [finished, paused, heading]);
+    }, [finished, heading]);
 
     useEffect(() => {
         if (finished) return;
         introduced = true;
         const skip = () => finish(true);
         const navigation = performance.getEntriesByType('navigation')[0];
-        if (paused || location.hash || navigation?.type === 'back_forward' ||
+        const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+        if (reduced.matches || location.hash || navigation?.type === 'back_forward' ||
             (navigation && new URL(navigation.name).pathname !== location.pathname)) {
             const timer = setTimeout(skip, 0);
             return () => clearTimeout(timer);
@@ -56,18 +55,20 @@ function Opening({ heading }) {
             if (['Escape', 'Tab', ' ', 'ArrowDown', 'PageDown', 'End'].includes(event.key)) skip();
         };
         // Dismiss on intent, not scroll events caused by browser restoration.
+        reduced.addEventListener('change', skip);
         document.addEventListener('keydown', key);
         window.addEventListener('wheel', skip, { passive: true });
         window.addEventListener('touchmove', skip, { passive: true });
         window.addEventListener('hashchange', skip);
         return () => {
+            reduced.removeEventListener('change', skip);
             document.removeEventListener('keydown', key);
             window.removeEventListener('wheel', skip);
             window.removeEventListener('touchmove', skip);
             window.removeEventListener('hashchange', skip);
         };
-    }, [finished, paused]);
-    if (finished || paused) return null;
+    }, [finished]);
+    if (finished) return null;
     return <button ref={overlay} type="button" className="dp-skip-intro" aria-label="Skip introduction"
         onClick={() => finish(true)}
         onAnimationEnd={event => { if (event.target === event.currentTarget) finish(true); }}>

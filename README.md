@@ -18,7 +18,7 @@ Study Planner turns a reading list, chapter goals and deadlines into a weekly sc
 
 On `/` choose **Try the planner**. Switch between Week, Day and Agenda. Add a sample session, edit its time, check it off or move the missed task to tomorrow. **Reset demo** restores the sample. Leaving or refreshing discards changes. The demo uses fictional data and never imports it into an account.
 
-Click or press **Esc** to skip the eclipse. Select **Day** or **Week** in the preview cards to turn them over. The **Motion** switch controls animations across the public site, including account pages. Turning it off also skips the opening on future visits in that browser. Visitors who prefer reduced motion start with a still view.
+Click or press **Esc** to skip the eclipse. Select **Day** or **Week** in the preview cards to turn them over. The site follows your device’s reduced-motion setting.
 
 For a local public preview, use a clean checkout with Node.js 24 and no production environment files.
 

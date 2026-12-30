@@ -67,10 +67,7 @@ svg { display: block; flex: none; stroke-width: 1.8; }
     .btn { padding: 0 12px; }
 }
 @media(prefers-reduced-motion: reduce) {
-    /* Public pages can opt in through their Motion switch after the initial load. */
-    :not(:where(.dp-motion[data-motion=on] *)),
-    :not(:where(.dp-motion[data-motion=on] *))::before,
-    :not(:where(.dp-motion[data-motion=on] *))::after {
+    *, *::before, *::after {
         animation: none !important; transition: none !important; scroll-behavior: auto !important;
     }
 }

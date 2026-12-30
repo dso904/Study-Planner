@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { Menu, X, ArrowRight } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { MotionButton } from './public/motion';
 import { useSession } from '@/lib/auth';
 
 export default function SiteNav() {
@@ -23,9 +22,8 @@ export default function SiteNav() {
         <nav aria-label="Main" id="site-menu" data-open={open} onClick={event => { if (event.target.closest('a')) setOpen(false); }}>
             <a href="#guide">How it works</a><a href="#demo">Live demo</a>
             <a href="#features">Features</a><a href="#faq">FAQ</a>
-            <MotionButton/>
         </nav>
-        <div><MotionButton/>{session ? <Link href="/planner" className="dp-button dp-primary">Open planner</Link> : <>
+        <div>{session ? <Link href="/planner" className="dp-button dp-primary">Open planner</Link> : <>
             <Link href="/login">Log in</Link><Link href="/register" className="dp-button dp-primary">Get started <ArrowRight/></Link>
         </>}</div>
     </header>;
