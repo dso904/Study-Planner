@@ -12,6 +12,7 @@ import { todayAtom, editorAtom, plannerDayAtom } from '@/lib/view';
 import { dayjs, getWeekDays, getWeekRangeLabel, getTimeSlots } from '@/lib/dates';
 import { rangeLabel, daySegments, duration, spanLabel } from '@/lib/schedule.mjs';
 import { SubjectIcon } from '@/components/shared';
+import PlannerDate from '@/components/planner-date';
 import { useIsMobile } from '@/hooks/use-mobile';
 import '../../calendar.css';
 
@@ -153,10 +154,8 @@ function CalendarGrid({ days, blocks, links, update, edit, focusDay }) {
     return <div className="calendar" ref={scroll} style={{ '--days': days.length }} onKeyDown={move}>
         <div className="cal-head">
             <div className="time-head"><Clock3 size={17}/></div>
-            {days.map(day => <button key={day.date} className={day.isToday ? 'today' : ''} onClick={() => focusDay(day.date)}
-                title={days.length === 1 ? 'Back to week' : 'View day'}>
-                <span>{day.dayName}</span><strong>{day.dayNumber}</strong>
-            </button>)}
+            {days.map(day => <PlannerDate key={day.date} date={day.date} today={day.isToday}
+                onClick={() => focusDay(day.date)} title={days.length === 1 ? 'Back to week' : 'View day'}/>)}
         </div>
         <div className="cal-body">
             <div className="time-axis">{hours.map(hour => <span key={hour.time}>{hour.label}</span>)}</div>
@@ -284,10 +283,8 @@ export default function WeeklyPlannerPage() {
             </div>
             <button className="btn primary new-task" title="New task (N)" onClick={() => edit({ date: selected })}><Plus/>New task</button>
         </div>
-        {mobile && !agenda && <div className="mobile-dates">{week.map(d => <button key={d.date} aria-pressed={d.date === selected}
-            className={d.isToday ? 'today' : ''} onClick={() => setDate(d.date)}>
-            {d.dayName}<strong>{d.dayNumber}</strong>
-        </button>)}</div>}
+        {mobile && !agenda && <div className="mobile-dates">{week.map(d => <PlannerDate key={d.date} date={d.date}
+            today={d.isToday} selected={d.date === selected} onClick={() => setDate(d.date)}/>)}</div>}
         <Schedule days={days} agenda={agenda} focusDay={d => setDate(single ? null : d)}/>
     </div>;
 }

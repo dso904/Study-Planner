@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
 import { Atom, BookOpen, Calculator, Check, ChevronRight, Dna, ListRestart, Plus, RotateCcw, Sparkles } from 'lucide-react';
-import { dayjs } from '@/lib/dates';
+import { dayjs, getWeekRangeLabel } from '@/lib/dates';
 import { Modal } from './shared';
+import PlannerDate from './planner-date';
 
 const subjects = [
     { name: 'Maths', color: '#beabff', Icon: Calculator },
@@ -120,7 +121,10 @@ function SampleWeek({ reset }) {
 
     return <div className="dp-board">
         <div className="dp-controls">
-            <h2 id="demo-title">Study planner</h2>
+            <div className="dp-period">
+                <h2 id="demo-title">Study planner</h2>
+                <span>{localDate && getWeekRangeLabel(dates[0])}</span>
+            </div>
             <div className="dp-switch" role="group" aria-label="Planner view">
                 {['Week','Day','Agenda'].map(mode => <button key={mode} aria-pressed={mode === view}
                     onClick={() => setView(mode)}>{mode}</button>)}
@@ -139,10 +143,8 @@ function SampleWeek({ reset }) {
                     <Block item={item} toggle={toggle} edit={edit}/></div>)}
         </div> : <div className="dp-scroll" data-view={view} tabIndex={0} role="region" aria-label="Sample schedule">
             <div className="dp-dates">
-                {dates.map((date, i) => <button key={i} data-today={i === 2}
-                    aria-pressed={view === 'Day' && i === selected} onClick={() => { select(i); setView('Day'); }}>
-                    {localDate ? date.format('ddd') : '—'}<b>{localDate ? date.format('D') : '·'}</b>
-                </button>)}
+                {dates.map((date, i) => <PlannerDate key={i} date={localDate && date} today={i === 2}
+                    selected={view === 'Day' ? i === selected : undefined} onClick={() => { select(i); setView('Day'); }}/>)}
             </div>
                 <div className="dp-calendar" data-view={view}>
                     {slots.map((time, slot) => <div key={time} className="dp-row">

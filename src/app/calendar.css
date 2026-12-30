@@ -6,10 +6,10 @@
 .toolbar, .date-nav, .date-jump, .view-switch, .view-switch button {
     display: flex; align-items: center;
 }
-.toolbar { position: relative; gap: 12px; margin-bottom: 20px; }
+.toolbar { position: relative; gap: 12px; margin-bottom: 16px; }
 .date-nav, .view-switch { background: #181825; border: 1px solid var(--line); border-radius: 10px; }
 .date-nav .icon-btn { width: 34px; min-height: 36px; color: #cfcede; }
-.date-jump { font-size: 16px; font-weight: 570; gap: 11px; letter-spacing: -.025em; }
+.date-jump { font-size: 18px; font-weight: 570; gap: 10px; letter-spacing: -.035em; }
 .date-jump svg { color: var(--muted); }
 .date-input { position: absolute; width: 1px; height: 1px; opacity: 0; left: 85px; bottom: 0; }
 .date-input:focus-visible { opacity: 1; z-index: 10; width: 150px; height: 38px; background: var(--panel); }
@@ -22,21 +22,14 @@
 .mobile-dates { display: none; }
 
 .calendar {
-    --hour: 82px; --axis: 70px; --head: 78px;
+    --hour: 82px; --axis: 70px; --head: 62px;
     border: 1px solid #ffffff1c; border-radius: 16px; background: #131320;
     overflow: auto; overscroll-behavior: contain; scroll-padding-top: var(--head);
     position: relative; isolation: isolate; min-height: 0; flex: 1;
 }
 .cal-head, .cal-body { display: grid; grid-template-columns: var(--axis) repeat(var(--days), minmax(0,1fr)); }
-.cal-head { position: sticky; z-index: 5; top: 0; height: var(--head); background: #191927; border-bottom: 1px solid #ffffff18; }
-.cal-head > * { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-left: 1px solid #ffffff0d; }
-.cal-head .time-head { color: #8e8ba9; border: none; }
-.cal-head span, .mobile-dates button { text-transform: uppercase; letter-spacing: .1em; font-size: 10px; font-weight: 620; color: var(--muted); }
-.cal-head strong { font-size: 19px; font-weight: 570; letter-spacing: -.035em; display: grid; place-items: center; width: 33px; height: 33px; }
-.cal-head .today { background: linear-gradient(#2f284c, #292342); box-shadow: inset 0 2px #a58aff; }
-.cal-head .today span { color: #cfbdff; }
-.cal-head .today strong { border-radius: 50%; background: var(--shine); box-shadow: 0 3px 10px #7a4ae933; }
-.cal-head button:hover { background-color: #ffffff06; }
+.cal-head { position: sticky; z-index: 5; top: 0; height: var(--head); background: #181826; border-bottom: 1px solid var(--line); }
+.cal-head .time-head { display: grid; place-items: center; color: var(--muted); }
 .time-axis, .column { position: relative; height: calc(24 * var(--hour)); }
 .time-axis { background: #161622; }
 .time-axis span { height: var(--hour); display: block; padding: 8px 12px 0 0; text-align: right; font-size: 12px; color: #b6b3cc; font-weight: 490; font-variant-numeric: tabular-nums; }
@@ -157,17 +150,14 @@
     .date-jump { gap: 6px; font-size: 13px; }
     .date-jump svg { display: none; }
     .today-btn { padding-inline: 9px; margin: 0; }
-    .mobile-dates { display: flex; margin-bottom: 10px; justify-content: space-between; }
-    .mobile-dates button { display: grid; justify-items: center; gap: 4px; font-size: 9px; flex: 1; border-radius: 10px; padding: 6px 0; }
-    .mobile-dates strong { font-size: 15px; color: white; }
-    .mobile-dates button.today { color: var(--accent); }
-    .mobile-dates button[aria-pressed=true] { background: var(--shine); color: white; }
+    .mobile-dates { display: grid; grid-template-columns: repeat(7, 1fr); container-type: inline-size;
+        min-height: 62px; border-bottom: 1px solid var(--line); margin-bottom: 10px; }
     .agenda-event .event-body { grid-template-columns: 1fr; gap: 3px; }
     .event-body strong { font-size: 14px; }
     .event-body time { font-size: 12px; }
     .event-more, .event-check { width: 40px; height: 36px; }
 }
-@media(max-height: 790px) and (min-width: 769px) { .calendar { --hour: 75px; --head: 66px; } }
+@media(max-height: 790px) and (min-width: 769px) { .calendar { --hour: 75px; --head: 56px; } }
 @media(max-width: 480px) {
     .toolbar { display: grid; grid-template-columns: auto 1fr auto auto; row-gap: 10px; }
     .new-task { grid-column: 1/-1; }

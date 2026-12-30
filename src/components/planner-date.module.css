@@ -1,0 +1,44 @@
+.date {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    line-height: 1;
+    color: #b7b6cb;
+    font-size: 14px;
+    font-weight: 510;
+    letter-spacing: -.015em;
+}
+
+.date strong {
+    color: var(--text);
+    font-size: 23px;
+    font-weight: 570;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.045em;
+}
+
+.date:hover { background-color: #ffffff07; color: white; }
+.date[aria-current] { color: #bca8ff; }
+.date[aria-current] strong { color: #d0c0ff; }
+
+/* The line follows the selected day. Today keeps its accent when browsing. */
+.date:is([aria-pressed=true], [aria-current]:not([aria-pressed])) {
+    background-image: linear-gradient(transparent, #b095ff10);
+}
+
+.date:is([aria-pressed=true], [aria-current]:not([aria-pressed]))::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    height: 3px;
+    width: min(54%, 60px);
+    background: var(--accent);
+    border-radius: 3px 3px 0 0;
+}
+
+@container (max-width: 640px) {
+    .date { flex-direction: column; gap: 6px; font-size: 12px; }
+    .date strong { font-size: 19px; }
+}

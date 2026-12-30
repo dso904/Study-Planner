@@ -31,7 +31,9 @@
 .dp-board { border-radius: 24px; border: 1px solid #eeeaff57; overflow: hidden; background: #111121f7;
     box-shadow: 0 0 0 7px #ddd4ff12, 0 30px 80px #06041480, inset 0 1px 0 #ffffff0e; font-variant-numeric: tabular-nums; }
 .dp-controls { padding: 22px 26px 14px; gap: 18px; }
-.dp-controls h2 { margin-right: auto; font-size: 25px; font-weight: 620; letter-spacing: -.035em; }
+.dp-period { margin-right: auto; display: flex; gap: 16px; align-items: center; }
+.dp-period span { border-left: 1px solid var(--line); padding-left: 16px; color: #b7b6cb; font-size: 13px; }
+.dp-controls h2 { font-size: 25px; font-weight: 620; letter-spacing: -.035em; }
 .dp-switch { padding: 4px; border-radius: 11px; background: #0c0b19; border: 1px solid #ffffff14; gap: 2px; }
 .dp-switch button { font-size: 13px; border-radius: 7px; padding: 7px 16px; color: #b1afc9; }
 .dp-switch button:hover, .dp-switch button[aria-pressed=true] { color: #fff; background: #35314e; }
@@ -44,12 +46,8 @@
 .dp-meter button:hover, .dp-missed button:hover { color: white; }
 .dp-scroll, .dp-agenda { overflow: auto; border-block: 1px solid var(--line); }
 .dp-dates, .dp-row { display: grid; grid-template-columns: 60px repeat(7, minmax(0,1fr)); }
-.dp-dates { padding: 9px 0; background: #ffffff03; }
+.dp-dates { min-height: 62px; background: #ffffff03; container-type: inline-size; }
 .dp-dates button:first-child { grid-column: 2; }
-.dp-dates button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 35px; color: #b5b1cc; font-size: 13px; }
-.dp-dates button:hover { color: white; }
-.dp-dates b { color: #f2f1ff; width: 27px; line-height: 27px; border-radius: 50%; font-weight: 600; }
-.dp-dates button[data-today=true] b, .dp-dates button[aria-pressed=true] b { background: #7951ec; }
 .dp-row { min-height: 86px; border-top: 1px solid var(--line); }
 .dp-row > span { font-size: 11px; color: #afacc6; text-align: center; padding-top: 13px; }
 .dp-row > div { border-left: 1px solid var(--line); display: flex; padding: 5px; min-width: 0; }
@@ -58,7 +56,6 @@
 .dp-scroll[data-view=Day] .dp-row { grid-template-columns: 60px 1fr; }
 .dp-scroll[data-view=Day] .dp-dates { grid-template-columns: repeat(7,minmax(0,1fr)); }
 .dp-scroll[data-view=Day] .dp-dates button:first-child { grid-column: 1; }
-.dp-scroll[data-view=Day] .dp-dates button:not([aria-pressed=true]) b { background: none; }
 .dp-block { position: relative; color: var(--ink); width: 100%; min-width: 0; border-radius: 9px;
     background: color-mix(in srgb, var(--ink) 14%, #121223); border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
     border-left: 3px solid; transition: background .2s; }
@@ -147,7 +144,8 @@
     .dp-tick { width: 40px; height: 40px; }
     .dp-tick i { width: 20px; height: 20px; }
     .dp-edit { padding-right: 35px; }
-    .dp-scroll[data-view=Day] .dp-dates button { flex-direction: column; gap: 2px; font-size: 12px; }
+    .dp-period { flex-direction: column; align-items: flex-start; gap: 1px; }
+    .dp-period span { border: none; padding: 0; font-size: 12px; min-height: 18px; }
 }
 @media (max-width: 640px) {
     .landing::before { background-position: 62% top; height: 760px; }
