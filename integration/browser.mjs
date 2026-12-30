@@ -13,6 +13,13 @@ import { env, freePort, host, run } from './cluster.mjs';
 import { password } from '../tests/fixture.mjs';
 
 const button = (page,name) => page.getByRole('button',{name,exact:true});
+const motionSwitch = page => page.getByRole('switch',{name:'Motion'});
+
+async function checkMotion(page,enabled) {
+    await page.getByRole('switch',{name:'Motion',checked:enabled}).waitFor();
+    const moving = await page.locator('.dp-book svg').first().evaluate(el=>getComputedStyle(el).animationName!=='none');
+    assert.equal(moving,enabled);
+}
 async function form(page, fields) {
     for (const [name,value] of Object.entries(fields)) await page.locator('input[name="'+name+'"]:visible').fill(value);
     await page.locator('form:visible button[type=submit]').click();
@@ -29,6 +36,60 @@ async function visual(page,label) {
     if (process.argv.includes('--screens')) await page.screenshot({ path: join(tmpdir(),'planner9-'+label+'.png') });
 }
 
+async function opening(browser,url) {
+    const page = await browser.newPage({ignoreHTTPSErrors:true,reducedMotion:'no-preference'});
+    page.setDefaultTimeout(8000);
+    const intro = button(page,'Skip introduction');
+    const top = async (search='?preview=1') => {
+        await page.locator('.dp-skip-intro').waitFor({state:'detached'});
+        // Include the browser's post-load scroll restoration in the assertion.
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert.equal(await page.evaluate(()=>window.scrollY),0);
+        assert.equal(new URL(page.url()).hash,'');
+        assert.equal(new URL(page.url()).search,search);
+    };
+    try {
+        await page.goto(url+'/?preview=1');
+        await intro.waitFor();
+        await top();
+        await page.evaluate(()=>window.scrollTo(0,1400));
+        await page.waitForFunction(()=>window.scrollY>1000);
+        await page.reload();
+        await intro.click();
+        await top();
+        await page.locator('nav a[href="#faq"]').click();
+        await page.waitForFunction(()=>location.hash==='#faq' && window.scrollY>1000);
+        await page.reload();
+        await intro.waitFor();
+        await page.keyboard.press('Escape');
+        await top();
+        await motionSwitch(page).click();
+        await checkMotion(page,false);
+        await page.reload();
+        await checkMotion(page,false);
+        await top();
+        await page.getByRole('link',{name:'Log in',exact:true}).first().click();
+        await page.waitForURL('**/login');
+        await checkMotion(page,false);
+        await motionSwitch(page).click();
+        await checkMotion(page,true);
+        await page.goto(url+'/?preview=2#demo');
+        await page.locator('.dp-skip-intro').waitFor({state:'detached'});
+        await page.waitForFunction(()=>location.hash==='#demo' && window.scrollY>1000);
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await page.reload();
+        await top('?preview=2');
+        await checkMotion(page,false);
+        await motionSwitch(page).click();
+        await checkMotion(page,true);
+        await motionSwitch(page).click();
+        await checkMotion(page,false);
+        assert.ok(await page.evaluate(()=>localStorage.length===1 &&
+            localStorage.getItem('day-planner:motion')==='off' && !sessionStorage.length));
+        console.log(browser.browserType().name(),'opening, skip, deep link, reload and motion preference passed');
+    } finally { await page.close(); }
+}
+
 async function demo(page,url) {
     const api = [];
     page.on('request',r => { if (r.url().includes('/api/')) api.push(r.url()); });
@@ -41,6 +102,13 @@ async function demo(page,url) {
     const response = await page.goto(url);
     assert.equal(response.headers()['x-frame-options'],'DENY');
     await page.locator('.dp-board').waitFor();
+    await page.locator('.dp-skip-intro').waitFor({state:'detached'});
+    await checkMotion(page,false);
+    const day = button(page,'Preview Day view');
+    await day.click();
+    assert.equal(await day.getAttribute('aria-pressed'),'true');
+    await day.click();
+    await page.evaluate(()=>window.scrollTo(0,0));
     for (const width of [320,390,768,1280]) {
         await page.setViewportSize({width,height:850});
         assert.ok(await page.evaluate(()=> document.documentElement.scrollWidth <= innerWidth), 'Overflow at '+width);
@@ -100,6 +168,12 @@ async function mobileJourney(browser,url) {
         await button(page,'Agenda view').tap();
         await page.getByText('First unassigned task').waitFor();
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+        await page.setViewportSize({width:320,height:800});
+        await button(page,'Profile').tap();
+        await visual(page,'profile-phone');
+        assert.ok(await page.locator('.sidebar').evaluate(el=>el.scrollWidth<=el.clientWidth));
+        await page.getByRole('link',{name:'Account settings'}).tap();
+        await page.waitForURL('**/settings');
         await page.clock.fastForward(14*60000+2000);
         await button(page,'Stay signed in').waitFor();
         await page.clock.fastForward(61000);
@@ -253,7 +327,25 @@ async function journey(browser,url,db) {
     await button(page,'14 days').click();
     await go('backlogs');
     await page.getByText('All caught up').waitFor();
+    const profile = button(page,'Profile');
+    const settings = page.getByRole('link',{name:'Account settings'});
+    assert.equal(await page.locator('.topbar a[href="/settings"]').count(),0);
+    assert.equal(await settings.count(),0);
+    await profile.press('Enter');
+    await page.locator('.profile-panel').getByText('@visitor',{exact:true}).waitFor();
+    await visual(page,'profile');
+    await page.keyboard.press('Escape');
+    await settings.waitFor({state:'hidden'});
+    await profile.click();
     await go('settings');
+    await settings.waitFor({state:'hidden'});
+    await page.getByTitle('Expand menu').click();
+    await page.getByLabel('Display name').fill('Taylor Reed');
+    await button(page,'Save name').click();
+    await settings.getByText('Taylor Reed').waitFor();
+    await visual(page,'profile-expanded');
+    await page.getByTitle('Collapse menu').click();
+    assert.equal(await profile.innerText(),'TR');
     await audit(page,'Settings');
     await button(page,'Replace recovery codes').click();
     await page.locator('[name=currentPassword]').fill(password);
@@ -265,6 +357,7 @@ async function journey(browser,url,db) {
     await button(page,'Back to settings').click();
     await button(page,'Log out').first().click();
     await page.waitForURL('**/login?**');
+    await page.getByRole('heading',{name:/Signed out/}).waitFor();
     await page.getByText('Forgot password?').click();
     await page.locator('[name=code]').waitFor();
     await form(page,{username,code:updated[0]});
@@ -279,6 +372,7 @@ async function journey(browser,url,db) {
     await page.getByRole('link',{name:'Log in'}).first().click();
     await form(page,{username,password:changed});
     await page.locator('.app-shell').waitFor();
+    await page.getByTitle('Expand menu').click();
     await go('settings');
     await button(page,'Change password').click();
     const newest = changed+'2';
@@ -306,6 +400,8 @@ async function journey(browser,url,db) {
     await button(replacement,'Log out').first().click();
     await replacement.locator('.app-shell').waitFor({state:'detached'});
     await context.setOffline(false);
+    // Let the logout redirect commit before starting a second history navigation.
+    await replacement.waitForURL('**/login?**',{waitUntil:'commit'});
     await replacement.goBack();
     assert.equal(await replacement.locator('.app-shell').count(),0);
     assert.equal((await db.query("select count(*) from day_planner.tasks t join day_planner.users u on t.user_id=u.id where username='visitor'")).rows[0].count,'1');
@@ -349,6 +445,7 @@ export async function browserChecks(db,settings,root) {
         for (const engine of [chromium, firefox, webkit]) {
             const browser = await engine.launch();
             try {
+                await opening(browser,url);
                 if (engine===chromium) {
                     await mobileJourney(browser,url);
                     await unavailableStorage(browser,url);
@@ -364,7 +461,10 @@ export async function browserChecks(db,settings,root) {
                     await page.goto(url+'/login');
                     await form(page,{username:'aaron',password});
                     await page.locator('.app-shell').waitFor();
-                    console.log(engine.name(),'touch and account sign-in passed');
+                    await button(page,'Profile').tap();
+                    await page.getByRole('link',{name:'Account settings'}).tap();
+                    await page.waitForURL('**/settings');
+                    console.log(engine.name(),'touch, account sign-in and profile settings passed');
                 }
             } finally {
                 await browser.close();

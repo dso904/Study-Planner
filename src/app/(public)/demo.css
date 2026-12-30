@@ -1,0 +1,85 @@
+.dp-demo { width: min(1120px, 92%); margin-inline: auto; padding-inline: 0; --signal: #dde5f6; scroll-margin-top: 10px; outline: none; }
+.dp-demo-label { margin: 16px auto 40px; font-size: 16px; }
+.dp-demo .dp-dates button[aria-current], .dp-demo .dp-dates button[aria-current] strong { color: #c3d0ea; }
+.dp-demo .dp-dates button[aria-current]::after, .dp-demo .dp-dates button[aria-pressed=true]::after { background: var(--signal); }
+.dp-demo .dp-dates button { background-image: none; }
+.dp-demo .modal { background: #10161d; }
+.dp-demo .btn.primary { background: var(--signal); color: #0a0c0e; border-color: var(--signal); box-shadow: none; }
+.dp-demo .btn.primary:hover { background: #c3d0ea; }
+.dp-demo .dp-block { animation: dp-arrive .25s both; }
+.dp-controls, .dp-switch, .dp-add, .dp-meter, .dp-meter button, .dp-missed, .dp-missed button,
+.dp-edit span, .dp-agenda > div { display: flex; align-items: center; gap: 8px; }
+.dp-board { border-radius: 15px; border: 1px solid #c9e0f23d; overflow: hidden; background: #09090b;
+    box-shadow: 0 0 0 7px #adcbea0a, 0 30px 80px #02050780, inset 0 1px 0 #ffffff0e; font-variant-numeric: tabular-nums; }
+.dp-controls { padding: 22px 26px 14px; gap: 18px; }
+.dp-period { margin-right: auto; display: flex; gap: 16px; align-items: center; }
+.dp-period span { border-left: 1px solid var(--line); padding-left: 16px; color: #bdcbd7; font-size: 13px; }
+.dp-controls h2 { font-size: 25px; font-weight: 620; letter-spacing: -.035em; }
+.dp-switch { padding: 4px; border-radius: 11px; background: #090d12; border: 1px solid #ffffff14; gap: 2px; }
+.dp-switch button { font-size: 13px; border-radius: 7px; padding: 7px 16px; color: #bdcbd7; }
+.dp-switch button:hover, .dp-switch button[aria-pressed=true] { color: #fff; background: #2c3a46; }
+.dp-add { padding: 10px 16px; border-radius: 10px; font-weight: 570; background: var(--signal); color: #100a05; font-size: 13px; }
+.dp-meter { font-size: 12px; gap: 14px; color: #bdcbd7; padding: 0 26px 12px; }
+.dp-meter > div { width: min(160px,22%); background: #ffffff14; height: 6px; border-radius: 6px; }
+.dp-meter i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#98a7c4,#eef3fc); transition: width .35s; }
+.dp-meter b { color: #c3d0ea; font-weight: 600; }
+.dp-meter button { margin-left: auto; min-height: 32px; }
+.dp-meter button:hover, .dp-missed button:hover { color: white; }
+.dp-scroll, .dp-agenda { overflow: auto; border-block: 1px solid var(--line); }
+.dp-dates, .dp-row { display: grid; grid-template-columns: 60px repeat(7, minmax(0,1fr)); }
+.dp-dates { min-height: 62px; background: #ffffff03; container-type: inline-size; }
+.dp-dates button:first-child { grid-column: 2; }
+.dp-row { min-height: 86px; border-top: 1px solid var(--line); }
+.dp-row > span { font-size: 11px; color: #bdcbd7; text-align: center; padding-top: 13px; }
+.dp-row > div { border-left: 1px solid var(--line); display: flex; padding: 5px; min-width: 0; }
+.dp-row > div[data-today=true] { background: #aadaff08; }
+.dp-scroll[data-view=Week] > * { min-width: 898px; }
+.dp-scroll[data-view=Day] .dp-row { grid-template-columns: 60px 1fr; }
+.dp-scroll[data-view=Day] .dp-dates { grid-template-columns: repeat(7,minmax(0,1fr)); }
+.dp-scroll[data-view=Day] .dp-dates button:first-child { grid-column: 1; }
+.dp-block { position: relative; color: var(--ink); width: 100%; min-width: 0; border-radius: 9px;
+    background: color-mix(in srgb, var(--ink) 14%, #101014); border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+    border-left: 3px solid; transition: background .2s; }
+.dp-edit { display: grid; align-content: center; gap: 7px; width: 100%; height: 100%; padding: 10px 7px 10px 10px; text-align: left; }
+.dp-edit span { padding-right: 21px; gap: 5px; font-size: 11px; font-weight: 600; }
+.dp-edit b { font-weight: 540; font-size: 13px; line-height: 1.25; color: #faf9ff; overflow-wrap: anywhere; }
+.dp-block[data-done=true] { background: color-mix(in srgb, var(--ink) 7%, #121223); }
+.dp-block[data-done=true] b { color: #bdcbd7; text-decoration: line-through; }
+.dp-block:hover { border-color: var(--ink); }
+.dp-tick { position: absolute; top: 0; right: 0; width: 33px; height: 36px; display: grid; place-items: center; }
+.dp-tick i { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid currentColor; display: grid; place-items: center; }
+.dp-tick[aria-pressed=true] i { background: var(--ink); color: #191623; border-color: var(--ink); }
+.dp-tick svg { stroke-width: 3; }
+.dp-free { width: 100%; display: grid; place-items: center; color: #ffffff38; border-radius: 8px; }
+.dp-free:hover, .dp-free:focus-visible { color: white; background: #ffffff0c; }
+.dp-agenda { max-height: 398px; padding: 10px 24px; }
+.dp-agenda > div { gap: 18px; margin: 8px 0; }
+.dp-agenda > div > span { min-width: 100px; color: #bdcbd7; font-size: 12px; }
+.dp-missed { padding: 15px 26px 0; color: #bdcbd7; font-size: 13px; flex-wrap: wrap; }
+.dp-missed > svg { color: #c3d0ea; }
+.dp-missed button { color: #c3d0ea; margin-left: auto; min-height: 34px; font-weight: 550; }
+.dp-hint { padding: 4px 26px 20px; font-size: 12px; }
+
+@media (max-width: 880px) {
+    .dp-tick { width: 40px; height: 40px; }
+    .dp-tick i { width: 20px; height: 20px; }
+    .dp-edit { padding-right: 35px; }
+    .dp-period { flex-direction: column; align-items: flex-start; gap: 1px; }
+    .dp-period span { border: none; padding: 0; font-size: 12px; min-height: 18px; }
+}
+@media (max-width: 640px) {
+    .dp-board { border-radius: 18px; }
+    .dp-controls { flex-wrap: wrap; padding: 16px 14px 8px; gap: 12px; }
+    .dp-controls h2 { font-size: 21px; }
+    .dp-switch { order: 3; width: 100%; }
+    .dp-switch button { flex: 1; padding: 8px; }
+    .dp-add { padding: 10px; }
+    .dp-meter { padding: 0 14px 8px; gap: 7px; font-size: 11px; }
+    .dp-meter button { gap: 4px; }
+    .dp-meter > div { flex: 1; max-width: 20%; }
+    .dp-agenda { padding-inline: 12px; }
+    .dp-agenda > div { gap: 6px; }
+    .dp-agenda > div > span { min-width: 60px; }
+    .dp-missed { padding-inline: 14px; gap: 4px; }
+    .dp-hint { padding: 8px 14px 16px; }
+}

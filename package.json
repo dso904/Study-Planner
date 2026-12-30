@@ -19,7 +19,9 @@
   },
   "dependencies": {
     "@fontsource-variable/inter": "6.0.0",
+    "@fontsource/michroma": "6.0.1",
     "dayjs": "^1.11.19",
+    "geist": "1.10.0",
     "jotai": "^2.17.1",
     "lucide-react": "^0.564.0",
     "next": "16.5.3",

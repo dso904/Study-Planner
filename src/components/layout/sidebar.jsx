@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAtomValue } from 'jotai';
-import { CalendarDays, LayoutDashboard, BookOpen, LibraryBig, ListTodo, LogOut, PanelLeft, Flame, Check } from 'lucide-react';
+import { CalendarDays, LayoutDashboard, BookOpen, LibraryBig, ListTodo, LogOut, PanelLeft, Flame, Check, Settings } from 'lucide-react';
 import { destroySession } from '@/lib/auth';
 import { backlogAtom, dailyAtom, todayAtom } from '@/lib/view';
 import { dayjs } from '@/lib/dates';
@@ -21,6 +21,35 @@ export function Logout() {
         onClick={() => destroySession()}>
         <LogOut size={18}/><span>Log out</span>
     </button>;
+}
+
+function Profile({ account, current }) {
+    const panel = useRef(null);
+    const { displayName, username } = account;
+    const words = displayName.split(/\s+/);
+    const initials = (words.length > 1 ? [words[0], words.at(-1)] : words)
+        .map(word => Array.from(word)[0]).join('');
+    const avatar = <span className="profile-avatar" aria-hidden="true">{initials}</span>;
+    const identity = <span className="profile-identity">
+        <strong dir="auto">{displayName}</strong>
+        <small>@{username}</small>
+    </span>;
+    return <div className="sidebar-profile">
+        <button className="profile-trigger" popoverTarget="profile-panel" aria-label="Profile"
+            title={`Profile · ${displayName}`} aria-current={current}>
+            {avatar}<span className="profile-label">Profile</span>
+        </button>
+        <Link className="profile-banner" href="/settings" title="Account settings"
+            aria-label={`Account settings for ${displayName}`} aria-current={current}>
+            {avatar}{identity}<Settings size={18}/>
+        </Link>
+        <div className="profile-panel" id="profile-panel" popover="auto" ref={panel}>
+            <div className="line">{avatar}{identity}</div>
+            <Link href="/settings" aria-current={current} onNavigate={() => panel.current.hidePopover()}>
+                <Settings size={18}/>Account settings
+            </Link>
+        </div>
+    </div>;
 }
 
 function Streak() {
@@ -41,7 +70,7 @@ function Streak() {
     </Link>;
 }
 
-export default function Sidebar() {
+export default function Sidebar({ account }) {
     const [collapsed, setCollapsed] = useState(true);
     const pathname = usePathname();
     const backlogs = useAtomValue(backlogAtom);
@@ -59,6 +88,7 @@ export default function Sidebar() {
             </Link>)}
         </nav>
         <Streak />
+        <Profile account={account} current={pathname === '/settings' ? 'page' : undefined} />
         <Logout />
     </aside>;
 }

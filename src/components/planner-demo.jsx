@@ -1,15 +1,15 @@
 'use client';
 
 import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { Atom, BookOpen, Calculator, Check, ChevronRight, Dna, ListRestart, Plus, RotateCcw, Sparkles } from 'lucide-react';
+import { Atom, BookOpen, Calculator, Check, ChevronRight, Dna, ListRestart, Plus, RotateCcw } from 'lucide-react';
 import { dayjs, getWeekRangeLabel } from '@/lib/dates';
 import { Modal } from './shared';
 import PlannerDate from './planner-date';
 
 const subjects = [
-    { name: 'Maths', color: '#beabff', Icon: Calculator },
+    { name: 'Maths', color: '#ffad82', Icon: Calculator },
     { name: 'Biology', color: '#67e2c8', Icon: Dna },
-    { name: 'Literature', color: '#ffadcc', Icon: BookOpen },
+    { name: 'Literature', color: '#efd194', Icon: BookOpen },
     { name: 'Physics', color: '#82c7ff', Icon: Atom },
 ];
 const slots = ['9 AM','11 AM','2 PM','4 PM'];
@@ -172,7 +172,8 @@ export default function PlannerDemo() {
         return () => { window.removeEventListener('pagehide', clear); clear(); };
     }, []);
     return <section id="demo" className="dp-demo" aria-labelledby="demo-title" tabIndex={-1}>
-        <p className="dp-demo-label"><Sparkles size={14}/> Temporary demo <span>Changes clear when you leave or refresh.</span></p>
+        <h2>Try a week in Day Planner.</h2>
+        <p className="dp-demo-label">Edit this sample week without an account. Changes clear when you leave or refresh.</p>
         <SampleWeek key={generation} reset={() => setGeneration(n => n + 1)}/>
     </section>;
 }

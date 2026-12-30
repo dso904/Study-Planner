@@ -2,26 +2,42 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, KeyRound, LockKeyhole } from 'lucide-react';
-import { useSession, verifyCredentials, workspacePath } from '@/lib/auth';
+import { signedOutHere, useSession, verifyCredentials, workspacePath } from '@/lib/auth';
 import { idleSeconds } from '@/lib/session-policy';
 import { accountRequest, stageTransfer, useSubmission, useTransfer, validatePassword } from '@/lib/account-client';
 import { FormError, NewPasswordFields, PasswordField } from './account-fields';
 
 const pages = {
-    login: ['Welcome back', 'Log in to pick up where you left off.', 'Log in'],
-    register: ['Create your account', 'Start with a blank planner and make it yours.', 'Create account'],
-    recover: ['Forgot your password?', 'Use one of the recovery codes you saved. Each code works once.', 'Verify code'],
-    reset: ['Choose a new password', 'You have ten minutes after verification. Resetting signs you out on every device and replaces all previous codes.', 'Reset password'],
+    login: ['Log in', 'Welcome back', 'Log in to pick up where you left off.'],
+    register: ['Create account', 'Create account', 'Your first week starts with a blank calendar.'],
+    recover: ['Verify code', 'Forgot your password?', 'Use one of the recovery codes you saved. Each code works once.'],
+    reset: ['Reset password', 'Choose a new password', 'You have ten minutes after verification. Resetting signs you out on every device and replaces all previous codes.'],
 };
+
+function AccountHeading({ mode }) {
+    const params = useSearchParams();
+    const returning = mode === 'login' && signedOutHere && params.has('next');
+    const [,title,intro] = pages[mode];
+    const showTabs = mode === 'login' || mode === 'register';
+    return <>
+        {!showTabs && <p className="dp-kicker">Account recovery</p>}
+        <h1>{returning ? 'Signed out' : title}</h1>
+        <p>{returning ? 'Your planner is locked in this tab. Log in again when you’re ready.' : intro}</p>
+        {showTabs && <nav className="dp-auth-tabs" aria-label="Account">
+            <Link href="/login" aria-current={mode === 'login' ? 'page' : undefined}>Log in</Link>
+            <Link href="/register" aria-current={mode === 'register' ? 'page' : undefined}>Create account</Link>
+        </nav>}
+    </>;
+}
 
 export default function LoginPage({ mode = 'login' }) {
     const session = useSession();
     const router = useRouter();
     const { submit, busy, error } = useSubmission();
     const grant = useTransfer('/reset-password');
-    const [title, intro, action] = pages[mode];
+    const [action] = pages[mode];
     const signup = mode === 'register';
     const reset = mode === 'reset';
     const login = mode === 'login';
@@ -66,7 +82,7 @@ export default function LoginPage({ mode = 'login' }) {
     </>;
 
     return <>
-        <h1>{title}</h1><p>{intro}</p>
+        <AccountHeading mode={mode}/>
         <form method="post" className="dp-fields" onSubmit={event => submit(event, send)} aria-busy={busy}>
             <fieldset disabled={busy}>
                 {signup && <label className="dp-field">Display name

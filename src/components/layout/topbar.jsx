@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
-import Link from 'next/link';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { notesPanelOpenAtom, notesAtom } from '@/lib/atoms';
-import { StickyNote, Printer, Settings } from 'lucide-react';
+import { StickyNote, Printer } from 'lucide-react';
 import { Logout } from './sidebar';
 import StatusBar from './status-bar';
 import PrintModal from '../print-modal';
@@ -28,8 +27,6 @@ export default function Topbar() {
                 <StickyNote/>{notes > 0 && <b>{notes > 9 ? '9+' : notes}</b>}
             </button>
             <button className="icon-btn" title="Print or save schedule as PDF" aria-label="Print schedule" onClick={() => setPrint(true)}><Printer/></button>
-            <Link className="icon-btn" href="/settings" title="Account settings" aria-label="Account settings"
-                aria-current={path === '/settings' ? 'page' : undefined}><Settings/></Link>
             <Logout/>
         </header>
         {print && <PrintModal onClose={() => setPrint(false)}/>}

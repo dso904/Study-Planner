@@ -16,6 +16,8 @@ let snapshot = null; // null during initial verification, false when locked
 let active;
 let revision = 0;
 let logout = Promise.resolve();
+// Only used for the login screen's return message. Never persisted.
+export let signedOutHere = false;
 let channel;
 let initialized = false;
 let suspended = false;
@@ -84,6 +86,7 @@ function lock(ticket, drain = false) {
 export function destroySession() {
     const ticket = active;
     if (!ticket) return;
+    signedOutHere = true;
     lock(ticket, true);
     channel?.postMessage('logout');
     // Only the retired queue retains the old proof. Login waits for revocation.
@@ -151,6 +154,7 @@ async function establish(proof, started, signal) {
     ticket.sync = createPlannerSync(ticket);
     ticket.store = createWorkspaceStore(ticket.sync, result);
     active = ticket;
+    signedOutHere = false;
     setProof(proof);
     schedule(ticket, result, now);
     publish({ id: ticket.id, store: ticket.store, account: result.account });

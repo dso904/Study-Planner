@@ -25,7 +25,7 @@ function Shell({ children, path }) {
     if (status === 'failed') return <div className="splash">{error}</div>;
     return <div className="app-shell">
         <a className="skip" href="#main">Skip to content</a>
-        <Sidebar />
+        <Sidebar account={session.account} />
         <div className="workspace">
             <Topbar />
             {session?.account.needsCodes && !dismissed && path !== '/settings' &&

@@ -10,13 +10,15 @@
 
 Day Planner turns a reading list, chapter goals and deadlines into a weekly schedule. Each person has an independent workspace. Try a sample day on the homepage, then build your own plan and check it from your phone.
 
-[![The homepage introduces the study planner and its interactive demo](docs/previews/home.jpg)](docs/previews/home.jpg)
+[![Day Planner’s homepage and interactive demo](docs/previews/home.jpg)](docs/previews/home.jpg)
 
 **Hosting your own planner?** Follow [Set up Day Planner](DEPLOYMENT.md). Each person registers through the same form and starts with an empty workspace. There is no default account.
 
 ## Try a week
 
 On `/` choose **Try the planner**. Switch between Week, Day and Agenda. Add a sample session, edit its time, check it off or move the missed task to tomorrow. **Reset demo** restores the sample. Leaving or refreshing discards changes. The demo uses fictional data and never imports it into an account.
+
+Click or press **Esc** to skip the eclipse. Select **Day** or **Week** in the preview cards to turn them over. The **Motion** switch controls animations across the public site, including account pages. Turning it off also skips the opening on future visits in that browser. Visitors who prefer reduced motion start with a still view.
 
 For a local public preview, use a clean checkout with Node.js 24 and no production environment files.
 
@@ -52,6 +54,8 @@ Choose a date, layout and theme, then select the details to include. **Print / S
 [Print preview](docs/previews/print-preview.jpg) · [Daily PDF](docs/previews/daily-plan.pdf) · [Weekly PDF](docs/previews/weekly-plan.pdf)
 
 ## Account recovery
+
+Open **Profile** at the bottom of the sidebar or in the phone navigation, then choose **Account settings**. In the expanded sidebar, select the row with your name and the gear icon to open settings directly.
 
 **Keep your username and recovery codes somewhere you can access without this device.** Day Planner uses no email, OTP provider or paid reset service.
 
