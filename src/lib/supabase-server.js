@@ -51,8 +51,11 @@ async function transaction(work, options) {
         stage = 'database-connect';
         client = await pool.connect();
         stage = 'transaction-start';
-        await client.query('begin');
-        await client.query("set local statement_timeout = '10s'; set local lock_timeout = '5s'; set local idle_in_transaction_session_timeout = '15s'");
+        // One simple-query round trip, with all settings scoped to this transaction.
+        await client.query(`begin;
+            set local statement_timeout = '10s';
+            set local lock_timeout = '5s';
+            set local idle_in_transaction_session_timeout = '15s'`);
         stage = 'deployment-check';
         await requireAvailable(client, options);
         stage = 'query';

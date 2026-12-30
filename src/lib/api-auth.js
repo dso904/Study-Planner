@@ -6,7 +6,7 @@ import { checkPassword } from './password.mjs';
 import { database, databaseFailureStage } from './supabase-server.js';
 import { configurationIssue } from './deployment.mjs';
 import {
-    allowed, candidate, cookie, cookieHash, currentPassword, digest, forbidden, limited,
+    cookie, cookieHash, currentPassword, digest, forbidden, loginAttempt,
     passwordWork, randomToken, readForm, sign, unauthorized, unavailable, username,
 } from './auth-support.mjs';
 
@@ -67,9 +67,8 @@ export async function login(request, connect = database) {
     let operation = 'attempt-limit';
     try {
         const db = connect();
-        if (!await allowed(db, request, 'login', data.username)) return limited();
-        operation = 'account-lookup';
-        const account = await candidate(db, data.username);
+        const account = await loginAttempt(db, request, data.username);
+        if (account instanceof Response) return account;
         operation = 'password-check';
         const valid = await passwordWork(() => checkPassword(data.password, account?.verifier ?? dummyVerifier));
         if (valid instanceof Response) return valid;
@@ -113,18 +112,23 @@ export function sessionStatus(request, renew = false, connect = database) {
         const { rows: [session] } = await client.query(`
             select revision::text as version, d.* from day_planner.state
             cross join day_planner.session_details() d where user_id=$1`, [auth.userId]);
-        const now = Date.now();
-        if (!session || auth.until <= now) return unauthorized();
-        const absolute = started + session.remaining * 1000;
-        const until = Math.min(absolute, renew ? now + idleSeconds * 1000 : auth.until);
-        if (until <= now) return unauthorized();
-        return json({
-            ok: true, version: session.version, remaining: (until - now) / 1000,
-            renewable: until < absolute, proof: renew ? proof(auth.hash, until) : undefined,
-            account: { username: session.username, displayName: session.display_name,
-                needsCodes: session.needs_codes },
-        });
+        return sessionResponse(session, auth, started, renew);
     }, connect);
+}
+
+export function sessionResponse(session, auth, started, renew = false, pages) {
+    const now = Date.now();
+    if (!session || auth.until <= now) return unauthorized();
+    const absolute = started + session.remaining * 1000;
+    const until = Math.min(absolute, renew ? now + idleSeconds * 1000 : auth.until);
+    if (until <= now) return unauthorized();
+    return json({
+        ok: true, version: session.version, remaining: (until - now) / 1000,
+        renewable: until < absolute, proof: renew ? proof(auth.hash, until) : undefined,
+        account: { username: session.username, displayName: session.display_name,
+            needsCodes: session.needs_codes },
+        pages,
+    });
 }
 
 export async function logout(request, connect = database) {

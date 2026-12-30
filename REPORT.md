@@ -33,6 +33,7 @@ sequenceDiagram
 | --- | --- |
 | `POST /api/register` | Registration needs both gates open. Normalized names are unique, `admin` is reserved, and the account, initial state and five codes are created together. |
 | `/api/session` | POST signs in, GET checks, PATCH renews on activity and DELETE revokes a matching session. Polling alone does not renew access. |
+| `GET /api/db/snapshot` | Confirms the cookie and tab proof, locks the session and returns account details, revision and the first page of each collection. This private read never renews the session. |
 | `POST /api/recovery/verify` and `POST /api/recovery/reset` | Verification consumes a code atomically. Reset requires both a short-lived cookie and an in-memory proof. A successful reset replaces the password and codes and invalidates existing sessions. |
 | `/api/account` | PATCH updates the display name. DELETE requires fresh password verification, the account username and `DELETE`. Account rows cascade to the owner's planner records. |
 | `/api/account/sessions` | GET lists the caller's active sessions. DELETE requires password confirmation and targets another session of the same account. |
@@ -48,9 +49,24 @@ The request layer checks origin and fetch metadata, bounds actual bytes and reje
 
 ## Consistency and operations
 
-[Sync](src/lib/sync.mjs) serializes writes per record, checks server timestamps and publishes the five collections together. Reads page by ID with up to 48 rows and a response-size guard. Mixed revisions retry up to three times. HTTP 409 provides only the caller's current row or null. Disconnected queues cannot update a replacement workspace. Bulk actions can issue multiple independent writes. Check individual failures before retrying.
+The login form [prefetches the workspace route](https://nextjs.org/docs/app/guides/prefetching) while credentials are checked. The server commits the rate limit and conditional account lookup together before password verification. A successful login opens the session in a second transaction. The browser then confirms the new cookie and tab proof with the snapshot request. A same-tab reload with a valid handoff starts at that request. Logout clears the workspace immediately, drains pending saves and revokes the session before another login can proceed.
+
+[Sync](src/lib/sync.mjs) serializes writes per record, checks server timestamps and publishes the five collections together. One [PostgreSQL statement snapshot](https://www.postgresql.org/docs/current/transaction-iso.html) covers the initial reads. Each collection can return up to 512 rows and 800,000 bytes of row data. Larger collections continue by ID with `after` and `batch=1` for up to 512 rows and 4,000,000 bytes per request. Ordinary single-collection reads retain the 48-row limit. Mixed revisions trigger a fresh snapshot, with at most three attempts. HTTP 409 provides only the caller's current row or null. Disconnected queues cannot update a replacement workspace. Bulk actions can issue multiple independent writes. Check individual failures before retrying.
 
 [Database operations](scripts/database.mjs) take a transaction-scoped advisory lock. Setup refuses an existing planner schema or runtime role. Access changes check the installation ID. Opening access checks user state, role attributes, privileges and forced row policies. Maintenance closes both login and registration. Database password rotation requires maintenance and invalidates sessions and password reset grants.
+
+## Login performance
+
+The browser suite checks the request count on an empty planner. Login needs two API requests and a same-tab reload needs one. A separate database test verifies that the snapshot plus two continuation requests return the same 1,501 short notes as 32 ordinary pages.
+
+The following measurements compare commit `e13a197` with the batched reads. Each value is the median of five fresh Chromium contexts against a local production build with Node 24 and disposable PostgreSQL 17. The timer ran from form submission until the workspace shell appeared in the DOM. The delayed run used a local TCP proxy that held each database response chunk for 20 ms.
+
+| Empty planner | Before | After |
+| --- | ---: | ---: |
+| Direct loopback | 404 ms | 372 ms |
+| Simulated database delay | 1,666 ms | 785 ms |
+
+Local logout took 22 ms in both direct runs from the click to the login field appearing. Server revocation finishes separately. These are local samples. Function startup, database region, network conditions and account history affect deployed timings.
 
 ## Reproduce the checks
 

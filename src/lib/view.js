@@ -2,7 +2,7 @@
 
 import { atom, createStore } from 'jotai';
 import { dayjs } from './dates.js';
-import { tasksAtom, collections, currentWeekStartAtom, hydrationStatusAtom, notesPanelOpenAtom, syncAtom } from './atoms.js';
+import { tasksAtom, collections, currentWeekStartAtom, hydrationStatusAtom, notesPanelOpenAtom, snapshotAtom, syncAtom } from './atoms.js';
 import { isBacklog } from './planner.mjs';
 import { duration } from './schedule.mjs';
 
@@ -21,11 +21,18 @@ todayAtom.onMount = set => {
 export const editorAtom = atom(null);
 export const plannerDayAtom = atom(null);
 
-export function createWorkspaceStore(sync) {
+export function createWorkspaceStore(sync, initial) {
     const store = createStore();
     store.set(syncAtom, sync);
     store.set(currentWeekStartAtom, dayjs().startOf('isoWeek').format('YYYY-MM-DD'));
     store.set(todayAtom, dayjs().format('YYYY-MM-DD'));
+    // Start any continuation pages while the route is opening. The session
+    // owns this subscription and clears it on disconnect or reset.
+    sync.onStatus(status => {
+        if (status === 'error') store.set(hydrationStatusAtom, previous =>
+            previous === 'idle' || previous === 'failed' ? 'failed' : 'error');
+    });
+    sync.load(collections, changes => store.set(snapshotAtom, changes), initial).catch(() => {});
     return store;
 }
 

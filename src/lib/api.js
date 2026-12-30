@@ -16,7 +16,7 @@ async function request(ticket, signal, table, method = 'GET', record, cursor) {
     const keepalive = bytes > 0 && outstandingBytes + bytes <= 60000;
     if (keepalive) outstandingBytes += bytes;
     try {
-        const path = '/api/db/' + table + (cursor ? '?after=' + encodeURIComponent(cursor) : '');
+        const path = '/api/db/' + table + (cursor ? '?after=' + encodeURIComponent(cursor) + '&batch=1' : '');
         const response = await fetch(path, {
             method, credentials: 'same-origin', cache: 'no-store',
             signal: AbortSignal.any([signal, AbortSignal.timeout(20000)]), body, keepalive,
@@ -37,6 +37,7 @@ export function createPlannerSync(ticket) {
     const controller = new AbortController();
     const send = request.bind(null, ticket, controller.signal);
     return createSync({
+        readSnapshot: () => send('snapshot'),
         read: (table, cursor) => send(table, 'GET', undefined, cursor),
         send,
         cancel: () => controller.abort(),

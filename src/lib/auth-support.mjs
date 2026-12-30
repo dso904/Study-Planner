@@ -51,12 +51,28 @@ export function cookieHash(request, kind = 'planner') {
 
 // Commit each attempt independently so failed credentials and rolled-back
 // account changes count across instances. Do not trust client-forwarded IPs.
-export async function allowed(db, request, action, identifier) {
+function attemptBuckets(request, action, identifier) {
     const ip = process.env.VERCEL === '1' ? request.headers.get('x-vercel-forwarded-for') : null;
-    const buckets = ['global', 'address:' + (ip || 'local'), 'account:' + identifier]
+    return ['global', 'address:' + (ip || 'local'), 'account:' + identifier]
         .map(key => sign('limit:' + action + ':' + key));
-    const { rows } = await db.query('select day_planner.allow_attempt($1,$2) as allowed', [action, buckets]);
+}
+
+export async function allowed(db, request, action, identifier) {
+    const { rows } = await db.query('select day_planner.allow_attempt($1,$2) as allowed',
+        [action, attemptBuckets(request, action, identifier)]);
     return rows[0]?.allowed === true;
+}
+
+// Evaluate the limiter once, skip the lookup for denied requests and commit
+// before scrypt. Keep the bigint credential version lossless through JSON.
+export async function loginAttempt(db, request, handle) {
+    const { rows: [attempt] } = await db.query(`
+        with attempt as materialized (select day_planner.allow_attempt('login',$1) as allowed)
+        select allowed, case when allowed then (
+            select json_build_object('account_id', account_id, 'verifier', verifier, 'version', version::text)
+            from day_planner.login_candidate($2)
+        ) end as account from attempt`, [attemptBuckets(request, 'login', handle), handle]);
+    return attempt.allowed ? attempt.account : limited();
 }
 
 // One in-flight scrypt operation per worker bounds peak memory. No database

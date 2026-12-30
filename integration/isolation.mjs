@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { connect } from './cluster.mjs';
 import { request, signIn, password } from '../tests/fixture.mjs';
-import { handleDatabase, reorderSubjects } from '../src/lib/database.mjs';
+import { handleDatabase, plannerSnapshot, reorderSubjects } from '../src/lib/database.mjs';
 import { register, verifyCode } from '../src/lib/recovery.mjs';
 import { cookieHash, randomToken } from '../src/lib/auth-support.mjs';
 import { listSessions, manageAccount } from '../src/lib/account.mjs';
@@ -104,6 +104,22 @@ async function history(db,owner,headers) {
     } while (cursor);
     assert.equal(ids.size,1501);
     console.log('Indexed 1501-row history, 32 pages in',Math.round(performance.now()-start),'ms');
+    const snapshot = await (await plannerSnapshot(request('GET',undefined,headers))).json();
+    assert.equal(snapshot.version,revision);
+    let page = snapshot.pages.notes;
+    let count = 1;
+    while (true) {
+        for (const row of page.data) assert.ok(ids.delete(row.id));
+        if (!page.next) break;
+        const query = '?after=' + page.next + '&batch=1';
+        const response = await handleDatabase(request('GET',undefined,headers,query),'notes');
+        page = await response.json();
+        assert.equal(page.version,revision);
+        count++;
+    }
+    assert.equal(ids.size,0);
+    assert.equal(count,3);
+    console.log('Planner snapshot and two continuations matched all 1501 notes');
     await db.query("delete from day_planner.notes where user_id=$1 and text like 'History %'",[owner]);
 }
 

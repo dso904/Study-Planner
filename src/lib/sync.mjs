@@ -11,7 +11,7 @@ function replace(rows, id, record, index) {
 }
 
 // One in-flight write per row. A newer local edit replaces only the queued snapshot.
-export function createSync({ read, send, report, cancel }) {
+export function createSync({ read, readSnapshot, send, report, cancel }) {
     const pending = new Map();
     let loading, targets, version;
     const listeners = new Set();
@@ -86,17 +86,20 @@ export function createSync({ read, send, report, cancel }) {
         return next.promise;
     }
 
-    async function snapshot(tables, job) {
+    async function snapshot(tables, job, initial) {
         // Never publish a mix of old and new pages, even if another device
         // commits during a multi-page read. Retry a bounded number of times.
         for (let attempt = 0; attempt < 3; attempt++) {
+            const batch = attempt === 0 && initial ? initial : readSnapshot && await readSnapshot();
+            if (job !== loading) return;
             const revisions = new Set();
             const results = await Promise.all(tables.map(async table => {
                 const rows = [];
                 let cursor;
                 do {
                     if (job !== loading) return;
-                    const page = await read(table, cursor);
+                    const page = batch && !cursor ? { ...batch.pages[table], version: batch.version }
+                        : await read(table, cursor);
                     if (!Array.isArray(page.data) || typeof page.version !== 'string' ||
                         (page.next && (!page.data.length || page.next <= (cursor || '')))) {
                         throw new Error('Invalid page');
@@ -116,7 +119,7 @@ export function createSync({ read, send, report, cancel }) {
         throw new Error('Planner changed during reload');
     }
 
-    function load(setters, publish) {
+    function load(setters, publish, initial) {
         if (closed) return Promise.resolve();
         // Share Strict Mode / reconnect reads. Protect writes even if they finish before GET.
         if (loading) return loading.promise;
@@ -124,7 +127,7 @@ export function createSync({ read, send, report, cancel }) {
         const changed = new Set(pending.keys());
         const job = { changed };
         loading = job;
-        job.promise = snapshot(Object.keys(setters), job).then(result => {
+        job.promise = snapshot(Object.keys(setters), job, initial).then(result => {
             if (loading !== job) return;
             const changes = result.results.map(([table, rows]) => {
                 const dirty = row => changed.has(table + '/' + row.id);

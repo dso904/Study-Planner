@@ -43,8 +43,8 @@ function publish(value) {
     for (const notify of listeners) notify();
 }
 
-async function sessionRequest(method, proof, body) {
-    const response = await fetch('/api/session', {
+async function sessionRequest(method, proof, body, path = '/api/session') {
+    const response = await fetch(path, {
         method, cache: 'no-store', credentials: 'same-origin',
         headers: body ? { 'Content-Type': 'application/json' } : { [sessionHeader]: proof },
         signal: AbortSignal.timeout(12000), keepalive: method === 'DELETE',
@@ -144,12 +144,12 @@ function schedule(ticket, result, startedAt, interaction = 0) {
 
 async function establish(proof, started, signal) {
     const now = Date.now();
-    const result = await sessionRequest('GET', proof);
+    const result = await sessionRequest('GET', proof, undefined, '/api/db/snapshot');
     if (started !== revision || suspended || signal?.aborted || !result?.account ||
         !(now + result.remaining * 1000 > Date.now())) return false;
     const ticket = { id: started, proof, activity: 0, expire: () => expire(ticket) };
     ticket.sync = createPlannerSync(ticket);
-    ticket.store = createWorkspaceStore(ticket.sync);
+    ticket.store = createWorkspaceStore(ticket.sync, result);
     active = ticket;
     setProof(proof);
     schedule(ticket, result, now);

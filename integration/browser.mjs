@@ -159,10 +159,20 @@ async function journey(browser,url,db) {
     await button(page,'Continue to login').click();
     await page.locator('[name=username]').waitFor();
     await audit(page,'Login');
+    const startup = [];
+    const record = req => {
+        const path = new URL(req.url()).pathname;
+        if (path.startsWith('/api/')) startup.push(req.method() + ' ' + path);
+    };
+    page.on('request',record);
     await form(page,{username,password});
     await page.locator('.app-shell').waitFor();
+    assert.deepEqual(startup, ['POST /api/session', 'GET /api/db/snapshot']);
+    startup.length = 0;
     await page.reload();
     await page.locator('.app-shell').waitFor();
+    page.off('request',record);
+    assert.deepEqual(startup, ['GET /api/db/snapshot']);
     const tab = await context.newPage();
     await tab.goto(url+'/subjects');
     await tab.waitForURL('**/login?**',{timeout:5000});

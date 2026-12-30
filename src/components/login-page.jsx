@@ -37,6 +37,7 @@ export default function LoginPage({ mode = 'login' }) {
             throw new Error('Use 3–32 letters, numbers, underscores, dots or hyphens. Start with a letter, number or underscore.');
         }
         if (login) {
+            router.prefetch(workspacePath(new URLSearchParams(window.location.search).get('next')));
             if (!await verifyCredentials(username, data.password, signal)) throw new Error('Check your username and password.');
             return;
         }

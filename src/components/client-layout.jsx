@@ -10,7 +10,6 @@ import { useSession, workspacePath } from '@/lib/auth';
 import { hydrationStatusAtom } from '@/lib/atoms';
 import Sidebar from './layout/sidebar';
 import Topbar from './layout/topbar';
-import StoreHydrator from './store-hydrator';
 import ErrorBoundary from './error-boundary';
 import QuickNotes from './quick-notes/quick-notes';
 import TaskModal from './tasks/task-modal';
@@ -55,7 +54,6 @@ export default function ClientLayout({ children }) {
     if (!session) return <div className="splash" role="status"><Brand/></div>;
     return <Provider key={session.id} store={session.store}>
         <ErrorBoundary>
-            <StoreHydrator/>
             <Shell path={path}>{children}</Shell>
         </ErrorBoundary>
     </Provider>;

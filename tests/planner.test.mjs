@@ -205,6 +205,30 @@ test('pages from different revisions are retried, then unchanged refreshes skip 
     assert.equal(calls, 6);
 });
 
+test('initial pages skip duplicate reads and a changed continuation retries the whole batch', async () => {
+    const calls = [];
+    const batch = (version, next = null) => ({ version, pages: {
+        notes: { data: [{ id: version }], next }, books: { data: [], next: null },
+    } });
+    const sync = createSync({
+        readSnapshot: async () => {
+            calls.push('snapshot');
+            return batch('2');
+        },
+        read: async (table, cursor) => {
+            calls.push([table, cursor]);
+            return { data: [{ id: 'stale' }], version: '2', next: null };
+        },
+    });
+    const published = [];
+    await sync.load({ notes: null, books: null }, changes => {
+        published.push(Object.fromEntries(changes.map(([key, apply]) => [key, apply([])])));
+    }, batch('1', '1'));
+    await sync.refresh('2');
+    assert.deepEqual(calls, [['notes', '1'], 'snapshot']);
+    assert.deepEqual(published, [{ notes: [{ id: '2' }], books: [] }]);
+});
+
 test('a failed table leaves the entire previous snapshot intact', async () => {
     const { rows, set } = setup();
     const sync = createSync({

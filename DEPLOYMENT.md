@@ -65,9 +65,12 @@ Deploy and confirm **Ready** on the intended production domain. [Vercel environm
 
 ## Verify the site
 
+Choose a [Vercel Functions region](https://vercel.com/docs/functions/configuring-functions/region) close to the Supabase database. Every database round trip adds to sign-in time. Keep the [Supabase transaction pooler](https://supabase.com/docs/guides/database/connecting-to-postgres) for the serverless runtime.
+
 1. Open the homepage and edit the demo. Register through `/register`. Everyone uses the same flow. The username `admin` is reserved. Save all five recovery codes and log in.
 2. Add a subject, a task and a note. Register another test account in a separate browser profile. Check that its planner starts empty and edits in either account remain private.
 3. Check logout and sign back in. Test recovery only with a disposable account. A completed reset replaces its codes and signs out its other sessions.
+4. In the browser Network panel, filter by `/api/`. For a new empty account expect `POST /api/session` followed by `GET /api/db/snapshot`. A prompt same-tab reload should need only the snapshot. Compare the durations on a first visit and a repeat login. Keep request headers, bodies and network exports private.
 
 ## Deploy a code change
 

@@ -1,10 +1,12 @@
 import { json, readJson } from './http.mjs';
 import { columns, parseRecord, validId, subjectMove } from './records.mjs';
-import { sessionPrecheck, withSession } from './api-auth.js';
+import { sessionPrecheck, sessionResponse, withSession } from './api-auth.js';
 import { unauthorized } from './auth-support.mjs';
 
 const PAGE_SIZE = 48;
+const BATCH_SIZE = 512;
 const MAX_PAGE_BYTES = 4000000;
+const tables = Object.keys(columns);
 const methods = new Set(['GET','POST','PATCH','DELETE']);
 
 function storageError(error) {
@@ -16,25 +18,42 @@ function storageError(error) {
     return json({ error: 'Planner storage unavailable' }, 503);
 }
 
-async function list(client, owner, table, cursor) {
-    // Page and revision come from a single snapshot. Keep date and timestamp
-    // precision by converting to JSON in PostgreSQL, before the pg driver.
-    const { rows: [page] } = await client.query(`
+// Only tables in the fixed column map reach this query. PostgreSQL JSON
+// preserves date strings and sub-millisecond timestamps through the driver.
+function pageSql(table, after, size, bytes) {
+    // Bound both the indexed scan and the JSON sent across the pool. The extra
+    // row detects continuation. Two bytes per row cover commas and brackets.
+    return `(select json_build_object(
+            'data', coalesce(json_agg(item order by id) filter (where fits), '[]'::json),
+            'more', bool_or(not fits))
+        from (
+            select id, item, row_number() over w <= ${size}
+                and sum(octet_length(item::text) + 2) over w <= ${bytes} as fits
+            from (
+                select p.id, row_to_json(p) as item from (
+                    select ${columns[table]} from day_planner.${table}
+                    where user_id=$1 ${after ? 'and id > $2' : ''}
+                    order by id limit ${size + 1}
+                ) p
+            ) records window w as (order by id rows unbounded preceding)
+        ) sized)`;
+}
+
+function pageResult({ data, more }) {
+    if (more && !data.length) return null;
+    return { data, next: more ? data.at(-1).id : null };
+}
+
+const tooLarge = () => json({ error: 'An existing record exceeds the response limit' }, 422);
+
+async function list(client, owner, table, cursor, batch) {
+    const { rows: [row] } = await client.query(`
         select revision::text as version,
-            (select coalesce(json_agg(p order by p.id), '[]'::json)
-                from (select ${columns[table]} from day_planner.${table}
-                    where user_id=$1 and ($2::uuid is null or id > $2)
-                    order by id limit $3) p) as data
-        from day_planner.state where user_id=$1`, [owner, cursor, PAGE_SIZE + 1]);
-    if (!page) return unauthorized();
-    let more = page.data.length > PAGE_SIZE;
-    page.data = page.data.slice(0, PAGE_SIZE);
-    while (Buffer.byteLength(JSON.stringify(page.data)) > MAX_PAGE_BYTES) {
-        if (page.data.length === 1) return json({ error: 'An existing record exceeds the response limit' }, 422);
-        page.data.length = Math.ceil(page.data.length / 2);
-        more = true;
-    }
-    return json({ ...page, next: more ? page.data.at(-1).id : null });
+            ${pageSql(table, !!cursor, batch ? BATCH_SIZE : PAGE_SIZE, MAX_PAGE_BYTES)} as page
+        from day_planner.state where user_id=$1`, cursor ? [owner, cursor] : [owner]);
+    if (!row) return unauthorized();
+    const page = pageResult(row.page);
+    return page ? json({ ...page, version: row.version }) : tooLarge();
 }
 
 async function write(client, owner, table, method, record) {
@@ -73,11 +92,31 @@ async function write(client, owner, table, method, record) {
 }
 
 function withPlanner(request, connect, work) {
-    return withSession(request, async (client, { userId, until }) => {
+    return withSession(request, async (client, auth) => {
         const { rows: [session] } = await client.query('select day_planner.lock_planner_session() as live');
-        if (!session?.live || until <= Date.now()) return unauthorized();
-        return work(client, userId);
+        if (!session?.live || auth.until <= Date.now()) return unauthorized();
+        return work(client, auth.userId, auth);
     }, connect, storageError);
+}
+
+const snapshotSql = `select revision::text as version, d.*,
+    ${tables.map(table => pageSql(table, false, BATCH_SIZE, MAX_PAGE_BYTES / tables.length) + ' as ' + table).join(', ')}
+    from day_planner.state cross join day_planner.session_details() d where user_id=$1`;
+
+// Confirm the cookie and proof before returning any private data. One SELECT
+// gives the session, revision and five first pages the same database snapshot.
+export function plannerSnapshot(request, connect) {
+    return withPlanner(request, connect, async (client, owner, auth) => {
+        const started = Date.now();
+        const { rows: [row] } = await client.query(snapshotSql, [owner]);
+        if (!row) return unauthorized();
+        const pages = {};
+        for (const table of tables) {
+            pages[table] = pageResult(row[table]);
+            if (!pages[table]) return tooLarge();
+        }
+        return sessionResponse(row, auth, started, false, pages);
+    });
 }
 
 export async function reorderSubjects(request, connect) {
@@ -120,7 +159,8 @@ export async function handleDatabase(request, table, connect) {
     if (!methods.has(method)) return json({ error: 'Invalid method' }, 405);
     const params = new URL(request.url).searchParams;
     const cursor = params.get('after');
-    if (params.size && (method !== 'GET' || params.size !== 1 || cursor === null || !validId(cursor))) {
+    const batch = params.get('batch') === '1';
+    if (params.size && (method !== 'GET' || params.size !== (batch ? 2 : 1) || !validId(cursor))) {
         return json({ error: 'Invalid page cursor' }, 400);
     }
 
@@ -132,6 +172,6 @@ export async function handleDatabase(request, table, connect) {
         if (!record) return json({ error: 'Invalid planner record' }, 400);
     }
     return withPlanner(request, connect, (client, owner) => method === 'GET'
-        ? list(client, owner, table, cursor)
+        ? list(client, owner, table, cursor, batch)
         : write(client, owner, table, method, record));
 }

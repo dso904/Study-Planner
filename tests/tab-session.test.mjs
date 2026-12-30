@@ -45,7 +45,10 @@ test('offline expiry clears private data and a failed logout cannot restore the 
     t.mock.method(globalThis, 'fetch', async (_, options) => {
         requests.push(options);
         if (options.method === 'DELETE') throw new TypeError('offline');
-        return Response.json({ ok: true, remaining: idleSeconds, proof: 'valid', account: { username: 'alice' } });
+        if (options.method === 'POST') return Response.json({ ok: true, proof: 'valid' });
+        const pages = Object.fromEntries(['subjects','tasks','notes','chapters','books'].map(table =>
+            [table, { data: [], next: null }]));
+        return Response.json({ ok: true, remaining: idleSeconds, account: { username: 'alice' }, version: '1', pages });
     });
     const unsubscribe = monitorSession();
     assert.equal(await verifyCredentials('alice', 'test'), true);

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { before, after } from 'node:test';
 import { fixture, signIn, request as makeRequest } from './fixture.mjs';
 import { connectionOptions } from '../src/lib/supabase-server.js';
-import { handleDatabase } from '../src/lib/database.mjs';
+import { handleDatabase, plannerSnapshot } from '../src/lib/database.mjs';
 import { parseRecord } from '../src/lib/records.mjs';
 
 const subject = { id: crypto.randomUUID(), name: 'Series', icon: 'atom', color: '#abcdef', sort_order: 0, archived_at: null };
@@ -50,6 +50,8 @@ test('invalid HTTP input never reaches storage', async () => {
         [request('GET', undefined, '?daysBack=-5'), 400],
         [request('GET', undefined, '?after=not-a-uuid'), 400],
         [request('GET', undefined, '?after=5&after=6'), 400],
+        [request('GET', undefined, '?batch=1'), 400],
+        [request('GET', undefined, '?after=' + task.id + '&batch=2'), 400],
     ]) assert.equal((await handleDatabase(req, 'tasks', db)).status, status);
     assert.equal((await handleDatabase(request('GET'), 'constructor', db)).status, 404);
 });
@@ -87,6 +89,60 @@ test('paginated history includes old tasks and has stable cursors', async () => 
         cursor = page.next;
     } while (cursor);
     assert.equal(ids.size, 109);
+});
+
+test('the initial planner confirms the session and returns owner-only first pages at one revision', async () => {
+    const get = auth => plannerSnapshot(makeRequest('GET', undefined, auth, 'db/snapshot'), connect);
+    const bob = await signIn(connect, 'bob');
+    assert.equal((await get({ cookie: headers.cookie })).status, 401);
+    assert.equal((await get({ ...headers, cookie: bob.cookie })).status, 401);
+    assert.equal((await get({ ...headers, origin: 'https://other.test' })).status, 403);
+    const empty = await (await get(bob)).json();
+    assert.equal(empty.account.username, 'bob');
+    assert.deepEqual(Object.keys(empty.pages).sort(), ['books', 'chapters', 'notes', 'subjects', 'tasks']);
+    for (const page of Object.values(empty.pages)) assert.deepEqual(page, { data: [], next: null });
+
+    const response = await get(headers);
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control'), /private, no-store/);
+    const snapshot = await response.json();
+    assert.equal(snapshot.account.username, 'alice');
+    assert.equal(snapshot.proof, undefined);
+    assert.equal(snapshot.pages.subjects.data.length, 2);
+    assert.doesNotMatch(JSON.stringify(snapshot), /user_id|verifier|token_hash/);
+    for (const [table, page] of Object.entries(snapshot.pages)) {
+        const rows = [];
+        let cursor;
+        do {
+            const individual = await handleDatabase(request('GET', undefined, cursor ? '?after=' + cursor : ''), table, connect);
+            const result = await individual.json();
+            assert.equal(result.version, snapshot.version);
+            rows.push(...result.data);
+            cursor = result.next;
+        } while (cursor);
+        assert.deepEqual(page, { data: rows, next: null });
+    }
+});
+
+test('large multibyte notes fit the snapshot budget and continue without gaps', async () => {
+    await db.query(`insert into day_planner.notes(user_id,text)
+        select id,repeat('界',16000) from day_planner.users,generate_series(1,100) where username='alice'`);
+    const response = await plannerSnapshot(request('GET'), connect);
+    const { pages, version } = await response.json();
+    let page = pages.notes;
+    assert.ok(page.next && Buffer.byteLength(JSON.stringify(page.data)) <= 800000);
+    const ids = new Set(page.data.map(row => row.id));
+    while (page.next) {
+        const continuation = await handleDatabase(request('GET', undefined, '?after=' + page.next + '&batch=1'), 'notes', connect);
+        page = await continuation.json();
+        assert.equal(page.version, version);
+        assert.ok(Buffer.byteLength(JSON.stringify(page.data)) <= 4000000);
+        for (const row of page.data) {
+            assert.ok(!ids.has(row.id));
+            ids.add(row.id);
+        }
+    }
+    assert.equal(ids.size, 100);
 });
 
 async function write(method, fields, expected = 200) {
