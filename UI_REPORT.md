@@ -1,6 +1,6 @@
 # Day Planner interface and browser review
 
-**29 December 2026** · [Product tour](README.md) · [Security and deployment evidence](REPORT.md) · [Owner checklist](DEPLOYMENT.md)
+[Product tour](README.md) · [Security and deployment evidence](REPORT.md) · [Deployment guide](DEPLOYMENT.md)
 
 ## From the public demo to a private planner
 
@@ -47,17 +47,15 @@ Use **Print schedule** to change date, Day or Week layout, and Sunrise, Lagoon o
 
 [Open the example daily PDF](docs/previews/daily-plan.pdf) · [Open the example weekly PDF](docs/previews/weekly-plan.pdf)
 
-## What was checked
+## Browser checks
 
 | Scope | Evidence |
 | --- | --- |
-| Phase 9 local Chromium | Public demo edits and reset, desktop and phone signup, account locking, new tabs, history navigation, offline logout, idle timeout, recovery, settings, same-account sync between browser contexts, subject and book links, drag, keyboard creation, charts and two PDF layouts |
-| Phase 9 local Firefox and WebKit | Touch interaction with the demo and migrated owner login over local HTTPS |
+| Local Chromium | Public demo edits and reset, desktop and phone signup, account locking, new tabs, history navigation, offline logout, idle timeout, recovery, settings, same-account sync between browser contexts, subject and book links, drag, keyboard creation, charts and two PDF layouts |
+| Local Firefox and WebKit | Touch interaction with the demo and account login over local HTTPS |
 | Accessibility | Automated axe WCAG A/AA checks on home, registration, login, subjects and settings found no violations in the tested states. Keyboard and modal interactions, reduced motion, touch, storage denial and widths from 320px were exercised. |
-| Visual review | Compared the planner and print view with the earlier repository previews. Refreshed all gallery screenshots and PDFs from a local production build with fictional data in Phase 10. |
-| Phase 10 public Vercel domain | Clean Chromium demo interaction at 1366px and 390px, three account forms rendered, six private routes redirected to login. No intercepted API calls or page errors in that browser pass. [Verification scope](REPORT.md#vercel-verification) |
-
-In the final Phase 9 local run, the browser recorded 24 resource entries totaling 514,394 transferred bytes, a 228 ms load event and approximately 0.006 accumulated layout shift without recent input. These measurements came from local TLS and the scripted demo sequence. They are not field measurements or a score for the deployed domain.
+| Visual review | Inspect the desktop and phone gallery, weekly schedule, account settings and print layouts with fictional data. |
+| Production smoke test | Open the demo in a signed-out browser, register two test accounts in separate profiles and check that planner records remain private. |
 
 Browser emulation does not cover every physical keyboard, phone, screen reader, network or print driver. Before opening registration, check the actual domain on desktop and phone, including password-manager autofill, zoom, long subject labels, a lost connection during editing and the resulting print layout. Use disposable test accounts and keep private data out of screenshots.
 

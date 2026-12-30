@@ -1,12 +1,4 @@
--- Follow DEPLOYMENT.md after checking schema 3 and maintenance. Execute this
--- whole file once as postgres. Save one_time_password privately before closing.
--- Do not include the result in logs, screenshots or support requests.
--- This changes the runtime role password and invalidates all sessions.
--- Planner account passwords stay unchanged.
--- Existing database connections may persist until disconnected.
-begin;
-set local lock_timeout = '5s';
-select pg_advisory_xact_lock(190713, 2);
+-- The operator command holds the deployment lock and requires maintenance.
 create or replace function pg_temp.issue_planner_password() returns text
 language plpgsql set search_path = pg_catalog, pg_temp as $$
 declare
@@ -19,12 +11,10 @@ begin
         or has_schema_privilege('day_planner_v2','day_planner','CREATE')
         or has_table_privilege('day_planner_v2','day_planner.users','SELECT')
     then
-        raise exception 'Expected schema v3 in maintenance and a restricted runtime role';
+        raise exception 'Expected the current schema in maintenance and a restricted runtime role';
     end if;
     execute format('alter role day_planner_v2 login password %L', secret);
     delete from day_planner.sessions;
     delete from day_planner.reset_grants;
     return secret;
 end $$;
-select pg_temp.issue_planner_password() as one_time_password;
-commit;

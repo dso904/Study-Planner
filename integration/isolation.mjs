@@ -62,7 +62,7 @@ async function reuse(db, runtime, clients, owners, direct) {
             await client.query(i%4===3 ? 'commit':'rollback');
             assert.equal((await second.query('select * from day_planner.notes')).rowCount,0);
         }
-        for (const target of ['users','sessions','recovery_codes','reset_grants','login_limits','deployment','unresolved_links']) {
+        for (const target of ['users','sessions','recovery_codes','reset_grants','login_limits','deployment']) {
             await assert.rejects(first.query('select * from day_planner.'+target),{code:'42501'});
         }
         await assert.rejects(first.query('select day_planner.replace_codes($1,$2)',[owners[0],[]]),{code:'42501'});
@@ -109,10 +109,9 @@ async function history(db,owner,headers) {
 
 export async function isolation(db,runtime,settings,direct) {
     Object.assign(process.env,settings,{NODE_ENV:'production'});
-    delete process.env.PLANNER_MIGRATION_URL;
-    const users = ['admin','alice','bob'];
+    const users = ['aaron','alice','bob'];
     const batches = [];
-    for (const username of users.slice(1)) {
+    for (const username of users) {
         const result = await register(request('POST',{ username,displayName:username,password }));
         assert.equal(result.status,201);
         batches.push((await result.json()).codes);
@@ -120,7 +119,7 @@ export async function isolation(db,runtime,settings,direct) {
     const clients = [];
     for (const name of users) clients.push(await signIn(undefined,name));
     const owners = (await db.query('select id from day_planner.users order by username')).rows.map(r=>r.id);
-    const [admin,a,b] = clients;
+    const [firstUser,a,b] = clients;
     const peak = process.resourceUsage().maxRSS;
     const simultaneous = await Promise.all(Array.from({length:4},()=>login(request('POST',{
         username:'alice',password:randomToken(),
@@ -130,17 +129,26 @@ export async function isolation(db,runtime,settings,direct) {
     assert.ok(simultaneous.every(r=>[401,429].includes(r.status)));
     console.log('Concurrent password checks, worker peak RSS (MiB)',Math.round(peak/1024),
         'to',Math.round(process.resourceUsage().maxRSS/1024));
-    const baseline = await version(admin);
+    const course = { ...subject, id: uuid() };
+    const text = { ...book, id: uuid(), subject_id: course.id };
+    const unit = { ...chapter, id: uuid(), subject_id: course.id };
+    await crud(firstUser,'subjects','POST',course);
+    await crud(firstUser,'books','POST',text);
+    await crud(firstUser,'chapters','POST',unit);
+    await crud(firstUser,'tasks','POST',{ ...task,id:uuid(),date:'2024-10-01',subject_id:course.id,
+        book_id:text.id, chapter_id:unit.id });
+    await crud(firstUser,'notes','POST',{ id:uuid(),text:'Practice questions',done:false });
+    const baseline = await version(firstUser);
     assert.ok(baseline);
     for (const table of Object.keys(records)) {
         assert.equal((await crud(a,table)).length,0);
-        const [legacy] = await crud(admin,table);
-        assert.ok(legacy);
-        assert.equal(await crud(a,table,'PATCH',legacy,409),null);
-        assert.equal(await crud(a,table,'DELETE',position(legacy),409),null);
+        const [foreign] = await crud(firstUser,table);
+        assert.ok(foreign);
+        assert.equal(await crud(a,table,'PATCH',foreign,409),null);
+        assert.equal(await crud(a,table,'DELETE',position(foreign),409),null);
         await crud(a,table,'POST',{ ...records[table],user_id:owners[0] },400);
     }
-    assert.equal(await version(admin),baseline);
+    assert.equal(await version(firstUser),baseline);
     const saved = [{},{}];
     for (const [i,headers] of [a,b].entries()) {
         for (const [table,record] of Object.entries(records)) {
@@ -175,7 +183,7 @@ export async function isolation(db,runtime,settings,direct) {
     assert.equal(ordered[move.direction===1 ? 1 : 0].id,extra.id);
     assert.equal((await reorderSubjects(request('POST',move,a))).status,409);
     await crud(b,'books','POST',{...book,id:uuid(),subject_id:extra.id},422);
-    await crud(a,'tasks','POST',{...task,id:uuid(),book_id:(await crud(admin,'books'))[0].id},422);
+    await crud(a,'tasks','POST',{...task,id:uuid(),book_id:(await crud(firstUser,'books'))[0].id},422);
     await crud(a,'subjects','DELETE',position((await crud(a,'subjects')).find(s=>s.id===subject.id)),422);
     const archived = await crud(a,'subjects','PATCH',{...(await crud(a,'subjects')).find(s=>s.id===subject.id),
         archived_at:new Date().toISOString(), name:'Renamed',icon:'atom',color:'#123456'});
@@ -190,12 +198,12 @@ export async function isolation(db,runtime,settings,direct) {
         assert.deepEqual(await crud(b,table),[saved[1][table]]);
     }
     assert.equal(await version(b),before);
-    assert.equal(await version(admin),baseline);
-    const attempts = await Promise.all([0,1].map(()=>verifyCode(request('POST',{username:'bob',code:batches[1][0]}))));
+    assert.equal(await version(firstUser),baseline);
+    const attempts = await Promise.all([0,1].map(()=>verifyCode(request('POST',{username:'bob',code:batches[2][0]}))));
     assert.deepEqual(attempts.map(r=>r.status).sort(),[200,400]);
     assert.equal((await manageAccount(request('DELETE',{ currentPassword:password,confirm:'DELETE',
         confirmUsername:'bob' },b),'delete')).status,200);
     assert.equal((await sessionStatus(request('GET',undefined,b))).status,401);
-    assert.equal(await version(admin),baseline);
+    assert.equal(await version(firstUser),baseline);
     console.log('Three-account CRUD, concurrent reads, rollback, timeout, session isolation and single-use recovery passed');
 }

@@ -16,8 +16,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-## Multi-user upgrade
+## Day Planner
 
-Read [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) for the upgrade handoff and [DEPLOYMENT.md](DEPLOYMENT.md) for the owner procedure. Keep production operations separate from implementation. Use disposable credentials for tests and fictional data for previews. Never publish owner URLs, verifiers, session secrets, recovery codes or backups.
+Read [README.md](README.md) for the product and [DEPLOYMENT.md](DEPLOYMENT.md) for setup and access controls. Use [REPORT.md](REPORT.md) for the security model and test prerequisites. Keep database setup separate from builds. Never run setup against an existing installation or connect tests to a hosted database.
 
-Preserve the session-bound transaction and owner predicates for all planner operations. Run `npm run check` before `npm run test:integration`. See [REPORT.md](REPORT.md) for prerequisites and limits. Keep historical SQL fixtures under tests separate from installation scripts.
+Each registered account starts empty. Preserve session-bound transactions, owner predicates, row policies and account-scoped foreign keys. Keep `database/schema.sql` and the setup tests in sync. Use disposable credentials for tests and fictional data for previews. Keep connection strings, password verifiers, session secrets, recovery codes and backups private.
+
+Run `npm run check` before `npm run test:integration`. State which checks ran and which environment they covered.

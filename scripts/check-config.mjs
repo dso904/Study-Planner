@@ -34,7 +34,7 @@ async function inspect(options, config) {
                         and current_user::regrole::oid = any(p.polroles))
                     and not has_table_privilege(current_user,c.oid,'TRUNCATE')) as ownership,
                 not exists (select from unnest(array['users','sessions','recovery_codes','reset_grants',
-                    'login_limits','unresolved_links','deployment']) t
+                    'login_limits','deployment']) t
                     where has_table_privilege(current_user,'day_planner.' || t,
                         'SELECT,INSERT,UPDATE,DELETE,TRUNCATE')) as account_privacy,
                 not has_table_privilege(current_user,'day_planner.state','INSERT,UPDATE,DELETE') as revision_read_only,
@@ -53,7 +53,7 @@ async function inspect(options, config) {
 if (process.argv.includes('--help')) {
     console.log(`npm run config:check checks the private runtime environment and URL locally.
 Add -- --online for read-only inspection of the configured database and deployment switches.
-The npm command loads .env.local when present. Never use the migration owner shell.`);
+The npm command loads .env.local when present. Use only the restricted runtime settings.`);
     process.exit(0);
 }
 

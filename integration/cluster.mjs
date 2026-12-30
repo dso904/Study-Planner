@@ -39,7 +39,6 @@ export async function cluster(work) {
     const port = await freePort();
     const password = randomToken();
     const options = { host, port, user:'postgres', database:'postgres', password };
-    const url = 'postgresql://postgres:' + password + '@' + host + ':' + port + '/postgres';
     let db, started = false;
     try {
         writeFileSync(pwfile,password + '\n',{ mode:0o600 });
@@ -48,7 +47,7 @@ export async function cluster(work) {
         run('pg_ctl',['-D',data,'-l',join(root,'log'),'-o','-h '+host+' -p '+port+' -c unix_socket_directories=','-w','start']);
         started = true;
         db = await connect(options);
-        await work({ db, root, url, options });
+        await work({ db, root, options });
     } finally {
         await db?.end();
         if (started) run('pg_ctl',['-D',data,'-m','fast','-w','stop']);

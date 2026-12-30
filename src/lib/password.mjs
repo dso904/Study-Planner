@@ -4,7 +4,7 @@ import { promisify } from 'node:util';
 const derive = promisify(scrypt);
 const options = { N: 2 ** 17, r: 8, p: 1, maxmem: 192 * 1024 * 1024 };
 
-// Prehashing lets existing installs migrate their verifier without knowing the password.
+// Keep the input to scrypt fixed length for every password.
 export function passwordDigest(password) {
     return createHash('sha256').update(password).digest();
 }

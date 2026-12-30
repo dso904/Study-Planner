@@ -7,7 +7,6 @@ import { sessionHeader } from '../src/lib/session-policy.js';
 import assert from 'node:assert/strict';
 
 export const sql = file => readFileSync(new URL('../' + file + '.sql', import.meta.url), 'utf8');
-export const migration = name => sql('database/migrations/' + name);
 export const roles = 'create role anon; create role authenticated; create role service_role;';
 export const password = 'test only ' + randomToken();
 export function request(method, data, headers = {}, path = '') {
@@ -28,11 +27,8 @@ export async function signIn(connect, username = 'alice', secret = password, hea
 export async function fixture() {
     Object.assign(process.env, { PLANNER_SESSION_SECRET: randomToken(), PLANNER_MAINTENANCE: '0',
         PLANNER_SIGNUP_ENABLED: '1', NODE_ENV: 'production' });
-    delete process.env.PLANNER_MIGRATION_URL;
     const db = await PGlite.create();
-    await db.exec(roles + migration('001-accounts') + migration('002-planner') +
-        "insert into day_planner.deployment(schema_version,source) values(2,'fresh');" +
-        migration('003-isolation') + migration('004-auth') +
+    await db.exec(roles + sql('database/schema') +
         'update day_planner.deployment set maintenance=false,signup_enabled=true;');
     await db.query(`insert into day_planner.users(username,display_name,password_hash)
         values ('alice','Alice',$1),('bob','Bob',$1)`, [await hashPassword(password)]);

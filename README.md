@@ -4,7 +4,7 @@
   <a href="#try-a-week">Try a week</a> ·
   <a href="#your-first-planner">Your first planner</a> ·
   <a href="#account-recovery">Account recovery</a> ·
-  <a href="DEPLOYMENT.md">Install or migrate</a> ·
+  <a href="DEPLOYMENT.md">Deploy your own</a> ·
   <a href="REPORT.md">Verification</a>
 </p>
 
@@ -12,7 +12,7 @@ Day Planner turns a reading list, chapter goals and deadlines into a weekly sche
 
 [![The homepage introduces the study planner and its interactive demo](docs/previews/home.jpg)](docs/previews/home.jpg)
 
-> **Upgrading an existing planner?** Start with the [owner procedure](DEPLOYMENT.md). Save the original password verifier privately before changing anything. An upgrade preserves the existing `admin` login. A fresh installation creates no accounts. Deploying the code alone does not migrate data.
+**Hosting your own planner?** Follow [Set up Day Planner](DEPLOYMENT.md). Each person registers through the same form and starts with an empty workspace. There is no default account.
 
 ## Try a week
 
@@ -21,8 +21,8 @@ On `/` choose **Try the planner**. Switch between Week, Day and Agenda. Add a sa
 For a local public preview, use a clean checkout with Node.js 24 and no production environment files.
 
 ```powershell
-npm.cmd ci
-npm.cmd run dev
+npm ci
+npm run dev
 ```
 
 Open [localhost:3000](http://localhost:3000). Account and storage features need a [configured database](DEPLOYMENT.md#local-development). Use a separate local instance for development.
@@ -43,7 +43,7 @@ Open [localhost:3000](http://localhost:3000). Account and storage features need 
 
 ### Changing semesters
 
-Rename, recolor or change the icon on any subject, including an imported one. Archive a subject to keep previous work and remove it from new assignments. Restore it when needed. Archive names stay reserved in your account. Remove references before deleting a subject. Deleting a linked book or chapter clears that link on the task.
+Rename, recolor or change the icon on any subject. Archive a subject to keep previous work and remove it from new assignments. Restore it when needed. Archive names stay reserved in your account. Remove references before deleting a subject. Deleting a linked book or chapter clears that link on the task.
 
 ### Print a schedule
 
@@ -57,7 +57,7 @@ Choose a date, layout and theme, then select the details to include. **Print / S
 
 - If you forgot your password, open **Forgot password?**, enter your username and one unused code, and complete the reset within ten minutes in the same tab. Verification spends the code. A completed reset signs out existing sessions and replaces all codes.
 - If you still know your password, use **Settings** to replace lost codes. Save the new set immediately. Reloading or leaving the codes screen hides it. The screen also expires after ten minutes.
-- If you lose both your password and every code, there is no self-service recovery path. A migrated owner should generate the first set immediately after login.
+- If you lose both your password and every code, there is no self-service recovery path.
 - Settings also supports display name changes, session revocation, password changes and permanent account deletion. Deletion requires your password, username and the word `DELETE`.
 
 [Registration](docs/previews/register.jpg) · [Login](docs/previews/login.jpg) · [Recovery](docs/previews/forgot-password.jpg) · [Settings](docs/previews/settings.jpg)
@@ -78,8 +78,7 @@ flowchart LR
   Workspace["Per-login workspace"] --> API
   API --> Pool["Restricted PostgreSQL role"]
   Pool --> Data["Transaction-bound session and owner policies"]
-  Operator["Private migration shell"] --> Migration["Backup, migration and reconciliation"]
-  Migration --> Data
+  Operator["Local setup command"] --> Data
 ```
 
 | Entry point | Responsibility |
@@ -87,7 +86,7 @@ flowchart LR
 | `src/app/(public)` | Homepage, login, registration, verification, reset and recovery-code screens |
 | `src/app/(workspace)` | `/planner`, `/subjects`, `/library`, `/backlogs`, `/dashboard` and `/settings` |
 | `src/app/api` and `src/lib` | Next.js handlers, account checks, strict request schemas, isolated transactions and sync |
-| `database` and `scripts` | Schema 3, owner import, runtime role rotation, privilege checks and deployment controls |
+| `database` and `scripts` | Account and planner schema, restricted database login, privilege checks and access controls |
 | `tests` and `integration` | Node, PGlite, PostgreSQL, PgBouncer, Playwright and axe tests |
 
 ## Commands
@@ -99,7 +98,7 @@ flowchart LR
 | `npm run check` | Run lint, Node tests and a production build |
 | `npm run test:integration` | Run the [isolated database and browser suite](REPORT.md#reproduce-the-checks) after a build |
 | `npm run auth:generate` | Generate a private server session secret |
-| `npm run db:migrate -- --help` | Show owner operations without connecting |
+| `npm run db -- --help` | List setup and access commands without connecting |
 | `npm run config:check` | Validate runtime settings locally. Add `-- --online` for a read-only database check |
 
-See the [deployment guide](DEPLOYMENT.md), [security and verification report](REPORT.md), [interface review](UI_REPORT.md) and [implementation handoff](IMPLEMENTATION_PLAN.md). All previews use fictional records.
+See the [deployment guide](DEPLOYMENT.md), [security and verification report](REPORT.md) and [interface review](UI_REPORT.md). All previews use fictional records.

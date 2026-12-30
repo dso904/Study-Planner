@@ -124,7 +124,7 @@ async function unavailableStorage(browser,url) {
         await button(page,'Cancel').click();
         await page.goto(url+'/backlogs');
         await page.waitForURL('**/login?**');
-        await form(page,{username:'admin',password});
+        await form(page,{username:'aaron',password});
         await page.waitForURL('**/backlogs');
         await page.locator('.bulk input').check();
         const write = page.waitForResponse(r=>r.url().endsWith('/api/db/tasks') && r.request().method()==='PATCH');
@@ -284,12 +284,12 @@ async function journey(browser,url,db) {
     const replacement = await context.newPage();
     replacement.setDefaultTimeout(7000);
     await replacement.goto(url+'/login');
-    await form(replacement,{username:'admin',password});
-    await replacement.locator('.dp-code-warning').waitFor();
+    await form(replacement,{username:'aaron',password});
+    await replacement.locator('.app-shell').waitFor();
     await page.waitForURL('**/login?**');
     assert.equal(await page.locator('.app-shell').count(),0);
     await button(replacement,'Quick notes').click();
-    await replacement.getByText('legacy',{exact:true}).waitFor();
+    await replacement.getByText('Practice questions',{exact:true}).waitFor();
     assert.equal(await replacement.getByText(note,{exact:true}).count(),0);
     await replacement.keyboard.press('Escape');
     await context.setOffline(true);
@@ -352,9 +352,9 @@ export async function browserChecks(db,settings,root) {
                     await page.locator('.dp-add').tap();
                     await page.keyboard.press('Escape');
                     await page.goto(url+'/login');
-                    await form(page,{username:'admin',password});
-                    await page.locator('.dp-code-warning').waitFor();
-                    console.log(engine.name(),'touch and owner sign-in passed');
+                    await form(page,{username:'aaron',password});
+                    await page.locator('.app-shell').waitFor();
+                    console.log(engine.name(),'touch and account sign-in passed');
                 }
             } finally {
                 await browser.close();

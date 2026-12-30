@@ -1,5 +1,5 @@
 // Shared by the owner rollout gate and the runtime configuration probe.
-// The migration runs this before opening access, while the deployment row is locked.
+// The database command runs this before opening access, while the deployment row is locked.
 const callable = [
     'runtime_status','bind_session','require_open','lock_planner_session','request_user',
     'session_details','my_sessions','change_name','manage_account','allow_attempt',
@@ -22,8 +22,11 @@ export async function verifyPrivileges(db) {
                 or exists (select from aclexplode(coalesce(f.proacl,acldefault('f',f.proowner))) a
                     where a.grantee=0 and a.privilege_type='EXECUTE')) as function_privileges,
             not exists(select from pg_roles r
-                where rolname in ('anon','authenticated','service_role','day_planner_app')
+                where rolname in ('anon','authenticated','service_role')
                     and has_schema_privilege(r.oid,'day_planner','USAGE,CREATE')) as api_roles_denied,
+            not exists (select from pg_namespace n, lateral aclexplode(n.nspacl) a
+                where n.nspname='day_planner' and a.grantee not in (n.nspowner,'day_planner_v2'::regrole::oid)
+                  and a.privilege_type in ('USAGE','CREATE')) as schema_grants,
             has_schema_privilege('day_planner_v2','day_planner','USAGE')
                 and not has_schema_privilege('day_planner_v2','day_planner','CREATE')
                 and not exists (select from pg_class c

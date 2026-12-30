@@ -14,13 +14,14 @@ test('configuration failures have fixed labels and still block access', () => {
         [{ PLANNER_MAINTENANCE: 'false' }, 'INVALID_MAINTENANCE_FLAG'],
         [{ PLANNER_SIGNUP_ENABLED: '' }, 'INVALID_SIGNUP_FLAG'],
         [{ PLANNER_MAINTENANCE: '1', PLANNER_SIGNUP_ENABLED: '1' }, 'CONFLICTING_FLAGS'],
-        [{ PLANNER_MIGRATION_URL: 'private' }, 'OWNER_URL_IN_RUNTIME'],
+        [{ PLANNER_OWNER_URL: 'postgresql://postgres@localhost/postgres' }, 'OWNER_URL_IN_RUNTIME'],
         [{ NEXT_PUBLIC_SUPABASE_URL: 'private' }, 'PUBLIC_DATABASE_OR_PLANNER_VARIABLE'],
     ]) {
         const env = { ...settings, ...overrides };
         assert.equal(configurationIssue(env), expected);
         assert.throws(() => runtimeConfig(env));
     }
+    assert.equal(configurationIssue({ ...settings, PLANNER_SITE_URL: 'https://example.org' }), null);
 });
 
 test('login logs only the failure stage and a safe category, keeping 503 responses generic', async t => {

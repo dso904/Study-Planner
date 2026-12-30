@@ -14,7 +14,7 @@
     "test": "node --test",
     "test:integration": "node integration/run.mjs",
     "auth:generate": "node scripts/generate-auth.mjs",
-    "db:migrate": "node scripts/migrate.mjs",
+    "db": "node scripts/database.mjs",
     "config:check": "node --env-file-if-exists=.env.local scripts/check-config.mjs"
   },
   "dependencies": {

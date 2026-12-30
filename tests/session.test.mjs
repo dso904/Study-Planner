@@ -35,8 +35,8 @@ async function signIn(headers = {}) {
     return { cookie: header.split(';')[0], [sessionHeader]: proof };
 }
 
-test('legacy or missing cookies grant no access', async () => {
-    for (const cookie of ['', 'dp-auth-session=dp-authenticated-v1']) {
+test('invalid or missing cookies grant no access', async () => {
+    for (const cookie of ['', '__Host-planner=malformed']) {
         assert.equal((await check({ cookie })).error.status, 401);
     }
 });

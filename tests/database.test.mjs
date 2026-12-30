@@ -65,9 +65,9 @@ before(async () => {
 });
 after(async () => { await db?.close(); });
 
-test('the runtime cannot administer the schema, update the revision or inspect link archives', async () => {
+test('the runtime cannot administer the schema, update the revision or inspect account credentials', async () => {
     for (const sql of ['create table day_planner.nope(id int)', 'update day_planner.state set revision=0',
-        'select * from day_planner.unresolved_links', 'truncate day_planner.tasks']) {
+        'select * from day_planner.users', 'truncate day_planner.tasks']) {
         await assert.rejects(connect().query(sql), { code: '42501' });
     }
 });

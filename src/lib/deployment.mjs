@@ -7,7 +7,8 @@ export function configurationIssue(env = process.env) {
     if (!['0', '1'].includes(env.PLANNER_MAINTENANCE)) return 'INVALID_MAINTENANCE_FLAG';
     if (!['0', '1'].includes(env.PLANNER_SIGNUP_ENABLED)) return 'INVALID_SIGNUP_FLAG';
     if (env.PLANNER_MAINTENANCE === '1' && env.PLANNER_SIGNUP_ENABLED === '1') return 'CONFLICTING_FLAGS';
-    if (env.PLANNER_MIGRATION_URL) return 'OWNER_URL_IN_RUNTIME';
+    if (Object.keys(env).some(key => key.startsWith('PLANNER_') && key !== 'PLANNER_DATABASE_URL' &&
+        /^\s*postgres(?:ql)?:\/\//i.test(env[key]))) return 'OWNER_URL_IN_RUNTIME';
     if (Object.keys(env).some(name => name.startsWith('NEXT_PUBLIC_PLANNER_') ||
         name.startsWith('NEXT_PUBLIC_SUPABASE_'))) return 'PUBLIC_DATABASE_OR_PLANNER_VARIABLE';
     return null;
